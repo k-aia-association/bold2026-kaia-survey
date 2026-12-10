@@ -40,8 +40,8 @@ const OTHER_MAX_GAS = (ctx as Record<string, unknown>).__OTHER_MAX
 if (OTHER_MAX_GAS !== OTHER_MAX) fail(`기타 글자 수 ${OTHER_MAX_GAS} != ${OTHER_MAX}`)
 const G = (ctx as Record<string, Record<string, unknown>>).__NL
 for (const k of ['CONSENT_VERSION', 'NAME_MAX', 'ORG_MAX', 'EMAIL_MAX'] as const) {
-  if (G[k] !== NL[k]) fail(`뉴스레터 ${k} ${G[k]} != ${NL[k]}`)
+  if (G[k] !== NL[k]) fail(`사업 안내 ${k} ${G[k]} != ${NL[k]}`)
 }
-if (G.EMAIL_RE !== NL.EMAIL_RE.source) fail('뉴스레터 EMAIL_RE 다름')
+if (G.EMAIL_RE !== NL.EMAIL_RE.source) fail('사업 안내 EMAIL_RE 다름')
 if (bad) { console.error(`불일치 ${bad}건`); process.exit(1) }
 console.log('문항 정의 일치')

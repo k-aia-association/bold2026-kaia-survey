@@ -15,6 +15,8 @@ import {
   EMAIL_RE,
   NAME_MAX,
   ORG_MAX,
+  OUTREACH_PITCH,
+  OUTREACH_TITLE,
   type Newsletter,
 } from '@/newsletter'
 
@@ -105,7 +107,7 @@ export default function Survey() {
       if (!q) return
       if (step + 1 < total) goTo(step + 1, 1)
       else {
-        // 문항 7개 뒤 마지막 단계: 뉴스레터 신청(선택)
+        // 문항 7개 뒤 마지막 단계: 투자 연계 사업 안내 신청(선택)
         setDir(1)
         setPhase('newsletter')
       }
@@ -254,6 +256,7 @@ export default function Survey() {
           {phase === 'newsletter' && (
             <Slide key="newsletter" dir={dir} reduce={!!reduce}>
               <NewsletterStep
+                pitch={version ? OUTREACH_PITCH[version] : ''}
                 form={nl}
                 onChange={setNl}
                 onSubmit={(n) => void send(answers, n)}
@@ -335,7 +338,7 @@ function Intro({ onStart }: { onStart: (v: VersionId) => void }) {
         <span className="text-teal-deep">선물</span> 받아 가세요
       </h1>
       <p className="mt-4 text-base text-muted-foreground">
-        설문 응답은 익명 통계로만 씁니다. 뉴스레터를 원하실 때만 연락처를 따로 받습니다.
+        설문 응답은 익명 통계로만 씁니다. 사업 안내를 원하실 때만 연락처를 따로 받습니다.
       </p>
 
       <h2 className="mt-12 text-sm font-semibold text-muted-foreground" id="who">
@@ -620,10 +623,12 @@ function TextAnswer({
 }
 
 function NewsletterStep({
+  pitch,
   form,
   onChange,
   onSubmit,
 }: {
+  pitch: string
   form: NlForm
   onChange: (f: NlForm) => void
   onSubmit: (n: Newsletter | null) => void
@@ -680,8 +685,9 @@ function NewsletterStep({
     <div className="flex flex-1 flex-col pt-6 sm:pt-10">
       <p className="text-sm font-semibold text-teal-deep">선택</p>
       <h1 id="nl-title" className="mt-2 text-2xl leading-snug font-bold tracking-tight sm:text-[1.75rem]">
-        KAIA 뉴스레터를 받아 보시겠어요?
+        {OUTREACH_TITLE}
       </h1>
+      {pitch && <p className="mt-3 text-[0.9375rem] leading-relaxed font-medium text-foreground/90">{pitch}</p>}
       <p className="mt-2 text-sm text-muted-foreground">신청하지 않아도 설문은 그대로 제출됩니다.</p>
 
       <dl className="mt-6 space-y-1.5 rounded-xl bg-muted/60 px-4 py-3.5 text-[0.8125rem] leading-relaxed">
@@ -787,7 +793,7 @@ function Done({ record, celebrate, subscribed }: { record: DoneRecord; celebrate
       <p className="mt-8 text-sm text-muted-foreground">
         {VERSIONS[record.version].label} 응답이 저장되었습니다. 이 기기에서는 한 번만 참여할 수 있습니다.
       </p>
-      {subscribed && <p className="mt-2 text-sm text-muted-foreground">뉴스레터 신청도 접수했습니다.</p>}
+      {subscribed && <p className="mt-2 text-sm text-muted-foreground">투자 연계 사업 안내 신청도 접수했습니다.</p>}
     </div>
   )
 }

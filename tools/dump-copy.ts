@@ -1,7 +1,7 @@
 // 화면 문구를 md 하나로 뽑는다(문체 검사용). 실행: npm run copy:dump
 import { readFileSync, writeFileSync } from 'node:fs'
 import { VERSIONS } from '../src/questions.ts'
-import { CONSENT_LABEL, CONSENT_NOTICE } from '../src/newsletter.ts'
+import { CONSENT_LABEL, CONSENT_NOTICE, OUTREACH_PITCH, OUTREACH_TITLE } from '../src/newsletter.ts'
 
 const lines: string[] = ['# 화면 문구 (자동 추출)', '']
 for (const v of Object.values(VERSIONS)) {
@@ -15,7 +15,7 @@ for (const v of Object.values(VERSIONS)) {
   })
   lines.push('')
 }
-lines.push('## 뉴스레터 동의 문구', '', `- ${CONSENT_LABEL}`)
+lines.push('## 투자 연계 사업 안내 신청 문구', '', `- ${OUTREACH_TITLE}`, `- 창업가: ${OUTREACH_PITCH.founder}`, `- 투자사 및 유관기관: ${OUTREACH_PITCH.investor}`, `- ${CONSENT_LABEL}`)
 for (const [k, v] of CONSENT_NOTICE) lines.push(`- ${k}: ${v}`)
 lines.push('')
 lines.push('## 화면 고정 문구', '')

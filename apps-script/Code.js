@@ -5,7 +5,7 @@
  * doGet ?action=stats: 선택형 문항 집계 숫자만 돌려준다(서술형, 개별 응답 없음).
  *
  * 설문 응답에는 개인정보(이름, 연락처, IP, UA)를 받지도 적지도 않는다.
- * 뉴스레터 신청(선택, 동의한 경우만)의 성함, 소속, 이메일은 「뉴스레터 신청」 탭에만 따로 적는다.
+ * 투자 연계 사업 안내 신청(선택, 동의한 경우만)의 성함, 소속, 이메일은 「투자 연계 사업 안내 신청」 탭에만 따로 적는다.
  * 허용값은 아래 SPEC에만 있고, 프런트 src/questions.ts와 같아야 한다(tools/check-spec.ts로 대조).
  */
 
@@ -15,11 +15,12 @@ var RATE_LIMIT_PER_MIN = 60;
 
 var OTHER_MAX = 50; // 「기타」 직접 입력 최대 글자 수
 
-// 뉴스레터 신청(선택). 연락처는 응답 탭과 분리된 이 탭에만 둔다.
+// 투자 연계 사업 안내 신청(선택). 연락처는 응답 탭과 분리된 이 탭에만 둔다.
 // 응답 번호, clientId, 응답 내용은 적지 않고, 새 행은 탭 안 무작위 위치에 끼워 넣어 응답 탭과 줄 순서로 이어지지 않게 한다.
-var NEWS_SHEET_NAME = '뉴스레터 신청';
+var NEWS_SHEET_NAME = '투자 연계 사업 안내 신청';
+var NEWS_SHEET_OLD = ['\uB274\uC2A4\uB808\uD130 \uC2E0\uCCAD']; // 예전 탭 이름(빈 탭이면 이름을 바꿔 다시 쓴다)
 var NEWS_HEADERS = ['신청일', '버전', '성함', '소속', '이메일', '동의 문구 버전'];
-var CONSENT_VERSION = 'v1-261210'; // 화면 동의 문구(src/newsletter.ts)를 바꾸면 함께 올린다
+var CONSENT_VERSION = 'v2-261210'; // 화면 동의 문구(src/newsletter.ts)를 바꾸면 함께 올린다
 var NAME_MAX = 30;
 var ORG_MAX = 50;
 var EMAIL_MAX = 100;
@@ -230,6 +231,16 @@ function validateNewsletter_(n) {
 function newsSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(NEWS_SHEET_NAME);
+  if (!sh) {
+    // 예전 이름 탭이 머리글 외 데이터 없이 비어 있으면 이름을 바꿔 다시 쓴다. 데이터가 있으면 건드리지 않는다
+    for (var i = 0; i < NEWS_SHEET_OLD.length && !sh; i++) {
+      var old = ss.getSheetByName(NEWS_SHEET_OLD[i]);
+      if (old && old.getLastRow() <= 1) {
+        old.setName(NEWS_SHEET_NAME);
+        sh = old;
+      }
+    }
+  }
   if (!sh) sh = ss.insertSheet(NEWS_SHEET_NAME);
   if (sh.getLastRow() === 0) {
     sh.getRange(1, 1, 1, NEWS_HEADERS.length).setNumberFormat('@').setValues([NEWS_HEADERS]).setFontWeight('bold');
