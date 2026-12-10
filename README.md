@@ -1,0 +1,59 @@
+# BOLD 2026 KAIA 부스 설문
+
+BOLD 2026(2026. 12. 15.~16., 서울 역삼 ST센터) KAIA 부스에서 쓰는 1분 모바일 설문과 부스 모니터용 실시간 결과 화면입니다.
+
+- 설문: https://k-aia-association.github.io/bold2026-kaia-survey/
+- 결과 화면(16:9 모니터): https://k-aia-association.github.io/bold2026-kaia-survey/results.html
+
+## 구성
+
+| 경로 | 내용 |
+|---|---|
+| `index.html`, `src/survey/` | 설문 화면. 첫 화면에서 창업가, 투자사 및 유관기관 두 갈래로 나뉜다 |
+| `results.html`, `src/results/` | 결과 화면. 선택형 문항 집계만 15초마다 새로 고친다(서술형, 개별 응답은 보이지 않음) |
+| `src/questions.ts` | 문항 정의. 화면 문구(`label`)와 시트에 적히는 값(`v`) |
+| `src/config.ts` | Apps Script 웹앱 주소(이 파일 한 곳에만 둠) |
+| `apps-script/` | 응답을 받는 Apps Script(시트에 묶인 프로젝트). `doPost` 제출, `doGet?action=stats` 집계 |
+| `tools/check-spec.ts` | 프런트 문항 정의와 Apps Script 허용값이 같은지 대조(`npm run build`가 먼저 돌림) |
+| `tools/dump-copy.ts` | 화면 문구를 `docs/copy.md`로 뽑는다(문체 검사용) |
+| `.github/workflows/deploy.yml` | main에 push하면 빌드해 GitHub Pages에 올린다 |
+
+## 동작
+
+- 제출은 `fetch(POST, Content-Type: text/plain)`로 보내 CORS 사전 요청을 피한다.
+- 서버(Apps Script)가 허용값 목록으로 모든 값을 검사하고, 서술형은 200자까지, 숨은 칸(허니팟)에 값이 있으면 거부한다. 전체 제출은 1분에 60건까지 받는다.
+- 응답 번호는 `LockService`로 잠근 뒤 시트 행 순서대로 매긴다. 같은 기기(브라우저 무작위 UUID)가 다시 보내면 처음 받은 번호를 돌려준다.
+- 이름, 연락처, IP, 브라우저 정보는 받지도 적지도 않는다.
+- 같은 기기에서 다시 열면 완료 화면(같은 번호)을 다시 보여 준다(`localStorage`).
+- 검색 노출을 막으려고 모든 페이지에 `noindex, nofollow`를 넣었다.
+
+시트 열: 제출시각, 응답번호, 버전, 창업가 문항 7개, 투자사 문항 7개, clientId. 복수 응답은 쉼표로 이어 적는다(보기 값에는 쉼표를 쓰지 않는다).
+
+## 개발
+
+```bash
+npm install
+npm run dev          # http://localhost:5173/bold2026-kaia-survey/
+npm run build        # 문항 대조 → 타입 검사 → dist/
+npm run copy:dump    # docs/copy.md 갱신 후 문체 검사기로 확인
+```
+
+문항을 바꿀 때는 `src/questions.ts`와 `apps-script/Code.js`의 `SPEC`을 함께 고친다. Apps Script는 `apps-script/`에서 `clasp push -f` 뒤 기존 배포를 새 버전으로 올린다(`clasp deploy -i <배포 ID>`). 배포 ID를 바꾸지 않으면 `src/config.ts`의 주소는 그대로다.
+
+## 쓴 오픈소스와 라이선스
+
+| 이름 | 쓰는 곳 | 라이선스 |
+|---|---|---|
+| [React](https://react.dev) | 화면 | MIT |
+| [Vite](https://vite.dev) | 빌드 | MIT |
+| [TypeScript](https://www.typescriptlang.org) | 타입 검사 | Apache-2.0 |
+| [Tailwind CSS](https://tailwindcss.com) | 스타일 | MIT |
+| [shadcn/ui](https://ui.shadcn.com) | 버튼, 진행 막대, 글 상자 컴포넌트 원본(`src/components/ui/`, KAIA 색으로 테마 변경) | MIT |
+| [Radix UI](https://www.radix-ui.com) (`radix-ui`) | shadcn/ui 컴포넌트의 바탕 | MIT |
+| [Motion](https://motion.dev) (구 Framer Motion) | 문항 전환 효과 | MIT |
+| [Lucide](https://lucide.dev) (`lucide-react`) | 아이콘 | ISC |
+| [class-variance-authority](https://cva.style) | 컴포넌트 변형 클래스 | Apache-2.0 |
+| [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 클래스 합치기 | MIT |
+| [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css) | shadcn/ui 애니메이션 클래스 | MIT |
+| [canvas-confetti](https://github.com/catdad/canvas-confetti) | 완료 화면 축하 효과(한 번, 동작 줄이기 설정이면 끔) | ISC |
+| [Pretendard](https://github.com/orioncactus/pretendard) | 글꼴(jsDelivr CDN) | SIL OFL 1.1 |

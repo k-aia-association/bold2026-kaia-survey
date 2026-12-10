@@ -1,0 +1,16 @@
+/* 부스 모니터용: 16:9 화면 어디서나 같은 배치가 되도록 rem을 화면 크기에 맞춘다(1920x1080에서 16px) */
+html.results {
+  font-size: min(calc(100vw / 120), calc(100vh / 67.5));
+}
+.viz-root {
+  color-scheme: dark;
+  --surface-1: #0f1e3d;
+  --text-primary: #f3f5f9;
+  --text-secondary: #a9b4c8;
+  --grid: rgba(255, 255, 255, 0.12);
+  --track: rgba(255, 255, 255, 0.07);
+  --series-a: #1fa3a3;
+  --series-b: #db8236;
+  background: var(--surface-1);
+  color: var(--text-primary);
+}

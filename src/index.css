@@ -1,0 +1,82 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* KAIA 발표 덱 톤: 네이비 #182B52 + 청록 #28ACAC (doc-pptx KAIA 테마와 같은 값) */
+:root {
+  --radius: 0.875rem;
+  --background: #f7f8fa;
+  --foreground: #182b52;
+  --card: #ffffff;
+  --card-foreground: #182b52;
+  --popover: #ffffff;
+  --popover-foreground: #182b52;
+  --primary: #182b52;
+  --primary-foreground: #ffffff;
+  --secondary: #e8f5f5;
+  --secondary-foreground: #182b52;
+  --muted: #e6e9ef;
+  --muted-foreground: #56617a;
+  --accent: #e8f5f5;
+  --accent-foreground: #182b52;
+  --destructive: #c2410c;
+  --border: #d9dee7;
+  --input: #c9d0dc;
+  --ring: #1f8f8f;
+  --brand-teal: #28acac;
+  --brand-teal-deep: #1b7f7f; /* 흰 바탕 위 글자용(대비 4.5:1 이상) */
+  --brand-teal-soft: #e8f5f5;
+}
+
+@theme inline {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-teal: var(--brand-teal);
+  --color-teal-deep: var(--brand-teal-deep);
+  --color-teal-soft: var(--brand-teal-soft);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    word-break: keep-all;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,223 @@
+import { useEffect, useRef, useState } from 'react'
+import { fetchStats, type QuestionStat, type Stats } from '@/api'
+import { RESULTS_REFRESH_MS } from '@/config'
+import { VERSIONS, VERSION_ORDER, type Question, type VersionId } from '@/questions'
+
+// 부스 모니터(16:9)용 실시간 결과. 선택형 문항 집계 숫자만 보인다(서술형, 개별 응답 없음).
+// 색은 dataviz 검증기로 확인한 값(어두운 네이비 바탕 #0F1E3D):
+//   막대(단일 계열) #1FA3A3, 밸런스 게임 A #1FA3A3 / B #DB8236 (명도 대역, CVD 구분, 대비 3:1 모두 통과)
+
+const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0)
+
+export default function Results() {
+  const [stats, setStats] = useState<Stats | null>(null)
+  const [error, setError] = useState(false)
+  const busy = useRef(false)
+
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      if (busy.current) return
+      busy.current = true
+      try {
+        const s = await fetchStats()
+        if (alive) {
+          setStats(s)
+          setError(false)
+        }
+      } catch {
+        if (alive) setError(true)
+      } finally {
+        busy.current = false
+      }
+    }
+    void load()
+    const t = window.setInterval(load, RESULTS_REFRESH_MS)
+    return () => {
+      alive = false
+      window.clearInterval(t)
+    }
+  }, [])
+
+  return (
+    <div className="viz-root flex h-dvh w-full flex-col overflow-hidden px-[2.5rem] pt-[1.75rem] pb-[1.5rem]">
+      <header className="flex items-end justify-between gap-8">
+        <div>
+          <p className="text-[1rem] font-semibold tracking-wide text-[var(--text-secondary)]">
+            BOLD 2026 KAIA 부스 설문
+          </p>
+          <h1 className="mt-[0.25rem] text-[2.25rem] leading-tight font-bold">지금까지의 응답 결과</h1>
+        </div>
+        <div className="flex items-end gap-[2.5rem] text-right">
+          <Figure label="전체 참여" value={stats?.total ?? 0} hero />
+          {VERSION_ORDER.map((v) => (
+            <Figure key={v} label={VERSIONS[v].label} value={stats?.versions[v]?.n ?? 0} />
+          ))}
+        </div>
+      </header>
+
+      <div className="mt-[1.5rem] grid min-h-0 flex-1 grid-cols-2 gap-[2.5rem]">
+        {VERSION_ORDER.map((v) => (
+          <VersionColumn key={v} id={v} stats={stats} />
+        ))}
+      </div>
+
+      <footer className="mt-[0.75rem] flex justify-between text-[0.8125rem] text-[var(--text-secondary)]">
+        <span>선택형 문항만 집계합니다. 복수 응답 문항은 응답자 가운데 그 보기를 고른 비율이라 합이 100%를 넘습니다.</span>
+        <span aria-live="polite">
+          {error ? '연결을 다시 시도하는 중입니다' : stats ? `${stats.updatedAt} 갱신, 15초마다 새로 고침` : '불러오는 중'}
+        </span>
+      </footer>
+    </div>
+  )
+}
+
+function Figure({ label, value, hero }: { label: string; value: number; hero?: boolean }) {
+  return (
+    <div>
+      <p className="text-[0.9375rem] text-[var(--text-secondary)]">{label}</p>
+      <p
+        className={
+          hero
+            ? 'text-[3.5rem] leading-none font-bold tabular-nums'
+            : 'text-[2rem] leading-none font-semibold tabular-nums text-[var(--text-primary)]/90'
+        }
+      >
+        {value.toLocaleString('ko-KR')}
+        <span className="ml-[0.2rem] text-[0.45em] font-medium text-[var(--text-secondary)]">명</span>
+      </p>
+    </div>
+  )
+}
+
+function VersionColumn({ id, stats }: { id: VersionId; stats: Stats | null }) {
+  const ver = VERSIONS[id]
+  const vs = stats?.versions[id]
+  const balance = ver.questions.find((q) => q.balance)!
+  const others = ver.questions.filter((q) => !q.balance && q.type !== 'text')
+  return (
+    <section className="flex min-h-0 flex-col" aria-label={`${ver.label} 응답`}>
+      <h2 className="border-b border-[var(--grid)] pb-[0.5rem] text-[1.25rem] font-semibold">
+        {ver.label}
+        <span className="ml-[0.6rem] text-[1rem] font-normal text-[var(--text-secondary)] tabular-nums">
+          {vs?.n ?? 0}명 응답
+        </span>
+      </h2>
+      <BalancePanel q={balance} st={vs?.questions[balance.id]} />
+      <div className="mt-[1.25rem] grid min-h-0 flex-1 grid-cols-2 gap-x-[2rem] gap-y-[1.1rem]">
+        {others.map((q) => (
+          <BarPanel key={q.id} q={q} st={vs?.questions[q.id]} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function BalancePanel({ q, st }: { q: Question; st?: QuestionStat }) {
+  const [a, b] = q.options!
+  const na = st?.counts[a.v] ?? 0
+  const nb = st?.counts[b.v] ?? 0
+  const n = na + nb
+  const pa = pct(na, n)
+  const pb = n ? 100 - pa : 0
+  return (
+    <div className="mt-[1rem]">
+      <p className="text-[1rem] font-semibold text-[var(--text-secondary)]">
+        밸런스 게임 <span className="font-normal">{q.resultTitle}</span>
+      </p>
+      <div className="mt-[0.5rem] flex items-end justify-between gap-6">
+        <BalanceSide label={a.label} value={pa} count={na} color="var(--series-a)" align="left" />
+        <span className="pb-[0.6rem] text-[1rem] font-black tracking-widest text-[var(--text-secondary)]">VS</span>
+        <BalanceSide label={b.label} value={pb} count={nb} color="var(--series-b)" align="right" />
+      </div>
+      {/* 두 조각 막대: 조각 사이 2px 바탕색 틈, 양 끝 4px 둥근 모서리 */}
+      <div
+        className="mt-[0.6rem] flex h-[1.5rem] w-full gap-[2px] overflow-hidden rounded-[4px] bg-[var(--track)]"
+        role="img"
+        aria-label={`${a.label} ${pa}%, ${b.label} ${pb}%, 응답 ${n}명`}
+      >
+        {n > 0 && (
+          <>
+            <div
+              className="h-full transition-[width] duration-700 ease-out"
+              style={{ width: `${(na / n) * 100}%`, background: 'var(--series-a)' }}
+              title={`${a.label} ${na}명`}
+            />
+            <div
+              className="h-full flex-1 transition-[width] duration-700 ease-out"
+              style={{ background: 'var(--series-b)' }}
+              title={`${b.label} ${nb}명`}
+            />
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function BalanceSide({
+  label,
+  value,
+  count,
+  color,
+  align,
+}: {
+  label: string
+  value: number
+  count: number
+  color: string
+  align: 'left' | 'right'
+}) {
+  return (
+    <div className={align === 'right' ? 'flex-1 text-right' : 'flex-1'}>
+      <p className="text-[3.75rem] leading-none font-bold tabular-nums">
+        {value}
+        <span className="text-[0.45em] font-semibold">%</span>
+      </p>
+      <p className={`mt-[0.35rem] flex items-center gap-[0.5rem] text-[1.125rem] font-medium ${align === 'right' ? 'justify-end' : ''}`}>
+        {/* 색 표식은 글자 옆 네모로만(글자는 글자색) */}
+        <span className="inline-block size-[0.75rem] shrink-0 rounded-[3px]" style={{ background: color }} aria-hidden="true" />
+        {label}
+        <span className="text-[0.875rem] font-normal text-[var(--text-secondary)] tabular-nums">{count}명</span>
+      </p>
+    </div>
+  )
+}
+
+function BarPanel({ q, st }: { q: Question; st?: QuestionStat }) {
+  const n = st?.n ?? 0
+  const rows = q.options!.map((o) => ({ ...o, count: st?.counts[o.v] ?? 0 }))
+  const many = rows.length > 6
+  return (
+    <div className="min-h-0">
+      <p className="text-[0.9375rem] font-semibold">
+        {q.resultTitle}
+        {q.type === 'multi' && (
+          <span className="ml-[0.4rem] text-[0.8125rem] font-normal text-[var(--text-secondary)]">복수 응답</span>
+        )}
+      </p>
+      <ul className={`mt-[0.4rem] ${many ? 'space-y-[0.2rem]' : 'space-y-[0.35rem]'}`}>
+        {rows.map((r) => {
+          const p = pct(r.count, n)
+          return (
+            <li
+              key={r.v}
+              className="grid grid-cols-[minmax(0,11.5rem)_1fr_2.75rem] items-center gap-[0.6rem]"
+              title={`${r.label} ${r.count}명`}
+            >
+              <span className={`truncate text-[var(--text-secondary)] ${many ? 'text-[0.78rem]' : 'text-[0.84rem]'}`}>{r.label}</span>
+              <span className="relative h-[0.75rem]">
+                <span className="absolute inset-y-0 left-0 w-full bg-[var(--track)]" />
+                <span
+                  className="absolute inset-y-0 left-0 rounded-r-[4px] transition-[width] duration-700 ease-out"
+                  style={{ width: `${p}%`, background: 'var(--series-a)' }}
+                />
+              </span>
+              <span className="text-right text-[0.84rem] font-semibold tabular-nums">{p}%</span>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}

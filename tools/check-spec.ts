@@ -1,0 +1,36 @@
+// 프런트 문항 정의(src/questions.ts)와 Apps Script 허용값(apps-script/Code.js SPEC)이 같은지 대조한다.
+// 실행: npm run check:spec  (Node 22.18+ 타입 지우기 사용)
+import { readFileSync } from 'node:fs'
+import vm from 'node:vm'
+import { VERSIONS } from '../src/questions.ts'
+
+const code = readFileSync(new URL('../apps-script/Code.js', import.meta.url), 'utf8')
+const ctx: Record<string, unknown> = {}
+vm.runInNewContext(code + '\n;this.__SPEC = SPEC;', ctx)
+const SPEC = ctx.__SPEC as Record<string, { label: string; questions: Array<Record<string, unknown>> }>
+
+let bad = 0
+const fail = (m: string) => {
+  bad++
+  console.error('불일치:', m)
+}
+for (const [vid, ver] of Object.entries(VERSIONS)) {
+  const s = SPEC[vid]
+  if (!s) { fail(`버전 ${vid} 없음`); continue }
+  if (s.label !== ver.label) fail(`${vid} 라벨 ${s.label} != ${ver.label}`)
+  if (s.questions.length !== ver.questions.length) fail(`${vid} 문항 수`)
+  ver.questions.forEach((q, i) => {
+    const g = s.questions[i]
+    if (!g || g.id !== q.id) return fail(`${vid} ${i}번 id`)
+    if (g.type !== q.type) fail(`${q.id} type`)
+    if ((g.max ?? null) !== (q.max ?? null)) fail(`${q.id} max`)
+    if ((g.exclusive ?? null) !== (q.exclusive ?? null)) fail(`${q.id} exclusive`)
+    if (!!g.balance !== !!q.balance) fail(`${q.id} balance`)
+    const a = JSON.stringify((q.options ?? []).map((o) => o.v))
+    const b = JSON.stringify((g.options as string[] | undefined) ?? [])
+    if (a !== b) fail(`${q.id} 보기\n  front ${a}\n  gas   ${b}`)
+    for (const o of q.options ?? []) if (o.v.includes(',')) fail(`${q.id} 값에 쉼표: ${o.v}`)
+  })
+}
+if (bad) { console.error(`불일치 ${bad}건`); process.exit(1) }
+console.log('문항 정의 일치')
