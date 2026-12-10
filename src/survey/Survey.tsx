@@ -6,7 +6,7 @@ import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { submitSurvey, type Answers } from '@/api'
-import { TEXT_MAX, VERSIONS, VERSION_ORDER, type Question, type VersionId } from '@/questions'
+import { OTHER_MAX, TEXT_MAX, VERSIONS, VERSION_ORDER, type Question, type VersionId } from '@/questions'
 import { getClientId, loadDone, saveDone, type DoneRecord } from '@/storage'
 
 type Phase = 'intro' | 'question' | 'sending' | 'error' | 'done'
@@ -57,7 +57,7 @@ export default function Survey() {
         const r = await submitSurvey({
           version,
           clientId: getClientId(),
-          answers: finalAnswers,
+          answers: cleanAnswers(VERSIONS[version].questions, finalAnswers),
           website: honeypot.current?.value ?? '',
         })
         const rec: DoneRecord = { no: r.no, submittedAt: r.submittedAt, version }
@@ -88,10 +88,16 @@ export default function Survey() {
 
   const pickSingle = (qid: string, value: string) => {
     if (!q || !isCurrent(qid, value)) return
+    window.clearTimeout(timer.current)
+    if (q.other && value === q.other) {
+      // 「기타」는 입력 칸을 열고 자동으로 넘어가지 않는다(「다음」 버튼으로 진행)
+      setAnswers({ ...answers, [q.id]: value })
+      return
+    }
     const a = { ...answers, [q.id]: value }
+    if (q.other) delete a[`${q.id}_etc`]
     setAnswers(a)
     // 고른 표시를 잠깐 보여 준 뒤 다음 문항으로(연속 탭은 마지막 것만)
-    window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => next(a), reduce ? 60 : 260)
   }
 
@@ -108,7 +114,14 @@ export default function Survey() {
       if (q.max && nextVals.length >= q.max) return // 최대 개수에 닿으면 더 고르지 않음
       nextVals = [...nextVals, value]
     }
-    setAnswers({ ...answers, [q.id]: nextVals })
+    const a = { ...answers, [q.id]: nextVals }
+    if (q.other && !nextVals.includes(q.other)) delete a[`${q.id}_etc`]
+    setAnswers(a)
+  }
+
+  const setOther = (value: string) => {
+    if (!q) return
+    setAnswers({ ...answers, [`${q.id}_etc`]: value.slice(0, OTHER_MAX) })
   }
 
   const setText = (value: string) => {
@@ -130,9 +143,10 @@ export default function Survey() {
         e.preventDefault()
         if (q.type === 'single') pickSingle(q.id, opt.v)
         else toggleMulti(q.id, opt.v)
-      } else if (e.key === 'Enter' && q.type === 'multi' && target.tagName !== 'BUTTON') {
-        const cur = (answers[q.id] as string[] | undefined) ?? []
-        if (cur.length) {
+      } else if (e.key === 'Enter' && target.tagName !== 'BUTTON') {
+        const cur = answers[q.id]
+        const ready = q.type === 'multi' ? Array.isArray(cur) && cur.length > 0 : !!q.other && cur === q.other
+        if (ready) {
           e.preventDefault()
           next()
         }
@@ -194,6 +208,8 @@ export default function Survey() {
                 q={q}
                 index={step}
                 value={answers[q.id]}
+                otherText={(answers[`${q.id}_etc`] as string | undefined) ?? ''}
+                onOther={setOther}
                 onSingle={pickSingle}
                 onToggle={toggleMulti}
                 onText={setText}
@@ -314,6 +330,8 @@ function QuestionView({
   q,
   index,
   value,
+  otherText,
+  onOther,
   onSingle,
   onToggle,
   onText,
@@ -323,6 +341,8 @@ function QuestionView({
   q: Question
   index: number
   value: string | string[] | undefined
+  otherText: string
+  onOther: (v: string) => void
   onSingle: (qid: string, v: string) => void
   onToggle: (qid: string, v: string) => void
   onText: (v: string) => void
@@ -333,6 +353,8 @@ function QuestionView({
   const helpId = `q-${q.id}-help`
   const selected = Array.isArray(value) ? value : value ? [value] : []
   const atMax = q.type === 'multi' && !!q.max && selected.length >= q.max
+  const otherOn = !!q.other && selected.includes(q.other)
+  const showNext = q.type === 'multi' || otherOn
 
   return (
     <div className="flex flex-1 flex-col pt-6 sm:pt-10">
@@ -405,7 +427,34 @@ function QuestionView({
               )
             })}
           </div>
-          {q.type === 'multi' && (
+          {otherOn && (
+            <div className="mt-3">
+              <label htmlFor={`${q.id}-etc`} className="text-sm font-medium text-muted-foreground">
+                기타 내용 (선택)
+              </label>
+              <div className="relative mt-1.5">
+                <input
+                  id={`${q.id}-etc`}
+                  type="text"
+                  autoFocus
+                  value={otherText}
+                  maxLength={OTHER_MAX}
+                  onChange={(e) => onOther(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) onNext()
+                  }}
+                  enterKeyHint={isLast ? 'send' : 'next'}
+                  placeholder="직접 적어 주세요"
+                  autoComplete="off"
+                  className="h-13 w-full rounded-xl border border-input bg-card px-4 pr-16 text-[1.0625rem] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                />
+                <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-xs tabular-nums text-muted-foreground">
+                  {otherText.length}/{OTHER_MAX}
+                </span>
+              </div>
+            </div>
+          )}
+          {showNext && (
             <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-background via-background pt-6 pb-1">
               <Button
                 size="lg"
@@ -579,4 +628,19 @@ function Done({ record, celebrate }: { record: DoneRecord; celebrate: boolean })
       </p>
     </div>
   )
+}
+
+/** 보내기 전 정리: 「기타」를 고르지 않은 문항의 입력은 빼고, 입력은 앞뒤 공백을 지운다 */
+function cleanAnswers(questions: Question[], a: Answers): Answers {
+  const out: Answers = {}
+  for (const q of questions) {
+    const v = a[q.id]
+    if (v !== undefined) out[q.id] = v
+    if (q.other) {
+      const picked = Array.isArray(v) ? v.includes(q.other) : v === q.other
+      const etc = typeof a[`${q.id}_etc`] === 'string' ? (a[`${q.id}_etc`] as string).trim() : ''
+      if (picked && etc) out[`${q.id}_etc`] = etc
+    }
+  }
+  return out
 }

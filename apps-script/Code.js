@@ -12,44 +12,48 @@ var SHEET_NAME = '응답';
 var TEXT_MAX = 200;
 var RATE_LIMIT_PER_MIN = 60;
 
+var OTHER_MAX = 50; // 「기타」 직접 입력 최대 글자 수
+
 var SPEC = {
   founder: {
     label: '창업가',
     questions: [
       { id: 'f1', title: '[창업가] 1. 회사 단계', type: 'single',
         options: ['예비창업', '창업 3년 이내', '창업 3~7년', '창업 7년 이상'] },
-      { id: 'f2', title: '[창업가] 2. 받아 본 투자', type: 'multi', exclusive: '아직 없음',
-        options: ['아직 없음', '엔젤투자자 또는 AC', 'VC(시리즈 A 이상)', 'TIPS 등 정부 매칭'] },
+      { id: 'f2', title: '[창업가] 2. 투자받은 곳', type: 'multi', exclusive: '아직 없음', other: '기타',
+        otherTitle: '[창업가] 2. 기타 내용',
+        options: ['아직 없음', '창업기획자(AC)', '벤처투자회사(VC)', '기업형 벤처투자회사(CVC)', '엔젤투자자', '기타'] },
       { id: 'f3', title: '[창업가] 3. 받고 싶은 도움(최대 2)', type: 'multi', max: 2,
-        options: ['후속투자 연결', '대기업 PoC와 판로 연결', '정부지원사업 연계(TIPS/LIPS)', '해외 진출',
-          '인재 채용', '법무/세무/특허', '사업모델 코칭', '동기 창업가 네트워크'] },
+        options: ['후속 투자자 연결', '고객 연결(판로/PoC)', '사업 파트너 연결', '멘토링과 코칭', '창업가 네트워킹',
+          '홍보와 언론 연결', '법무/세무 등 경영지원', '사무공간과 인프라', '정부지원사업 연계(TIPS/LIPS)', '해외 진출'] },
       { id: 'f4', title: '[창업가] 4. 투자사 고를 때 중요한 것', type: 'single',
-        options: ['투자 조건(기업가치/지분)', '담당 심사역', '후속투자 실적', '포트폴리오 네트워크',
-          '투자 속도', '업계 평판'] },
+        options: ['투자 조건(기업가치/계약 조건)', '투자 후 지원(보육/네트워크)', '후속투자 여력', '산업 전문성',
+          '담당 심사역과의 신뢰', '평판과 이름값', '결정 속도'] },
       { id: 'f5', title: '[창업가] 5. 가장 답답했던 점', type: 'single',
-        options: ['누가 투자하는지 정보가 없음', '답이 늦음', '계약 조건이 부담됨', '서류와 실사 부담',
-          '아직 경험 없음'] },
+        options: ['투자자 찾기(정보 부족)', '답이 늦음', '기업가치 협상', '계약 조건(연대책임 등)', '서류와 실사 부담',
+          '투자 후 보고와 간섭', '아직 경험 없음'] },
       { id: 'f6', title: '[창업가] 6. 밸런스 게임', type: 'single', balance: true,
-        options: ['기업가치를 높게 쳐 주는 투자자', '가치는 낮아도 실제로 돕는 투자자'] },
+        options: ['유명 투자사의 작은 투자', '덜 알려진 투자사의 큰 투자'] },
       { id: 'f7', title: '[창업가] 7. 초기투자사에게 한 줄', type: 'text' }
     ]
   },
   investor: {
     label: '투자사 및 유관기관',
     questions: [
-      { id: 'i1', title: '[투자사] 1. 소속', type: 'single',
-        options: ['창업기획자(AC)', 'VC', 'CVC', '엔젤투자자', '공공 및 지원기관', '기타'] },
+      { id: 'i1', title: '[투자사] 1. 소속', type: 'single', other: '기타', otherTitle: '[투자사] 1. 기타 내용',
+        options: ['창업기획자(AC)', '벤처투자회사(VC)', '기업형 벤처투자회사(CVC)', '엔젤투자자', '공공기관과 창업지원기관', '기타'] },
       { id: 'i2', title: '[투자사] 2. 2027년 초기투자 시장 전망', type: 'single',
         options: ['좋아질 것', '비슷할 것', '나빠질 것'] },
-      { id: 'i3', title: '[투자사] 3. 효과가 클 정책(최대 2)', type: 'multi', max: 2,
-        options: ['모태펀드 초기 분야 출자 확대', '세제 혜택', '회수시장 활성화(M&A/세컨더리)',
-          '투자 규제 합리화', 'TIPS/LIPS 등 매칭 확대', '개인투자조합 제도 개선'] },
-      { id: 'i4', title: '[투자사] 4. 가장 큰 어려움', type: 'single',
-        options: ['펀드 결성(LP 확보)', '좋은 딜 찾기', '회수', '규제와 보고 부담', '인력'] },
+      { id: 'i3', title: '[투자사] 3. 효과적인 정책(최대 2)', type: 'multi', max: 2,
+        options: ['정책 출자 확대(모태펀드 초기 분야)', '민간 출자 확대(연기금/기업/금융기관)',
+          '투자 규제 합리화(투자의무/행위제한)', '매칭 지원 확대(TIPS/LIPS)', '회수시장 활성화(세컨더리/M&A)',
+          '세제 혜택(투자자/출자자)', '운용사 관리보수와 운영비 현실화'] },
+      { id: 'i4', title: '[투자사] 4. 가장 큰 병목', type: 'single',
+        options: ['좋은 딜 부족', '초기 투자 재원(펀드 결성)', '후속투자 단절', '회수', '규제와 행정 부담', '전문 인력'] },
       { id: 'i5', title: '[투자사] 5. 밸런스 게임', type: 'single', balance: true,
-        options: ['많은 기업에 소액 분산', '적은 기업에 집중 투자'] },
-      { id: 'i6', title: '[투자사] 6. 협회에 바라는 일', type: 'single',
-        options: ['정책 건의', '시장 통계와 정보', '교육', '네트워킹', 'LP와 후속투자 연결'] },
+        options: ['창업팀', '시장'] },
+      { id: 'i6', title: '[투자사] 6. 협회에 바라는 일', type: 'single', other: '기타', otherTitle: '[투자사] 6. 기타 내용',
+        options: ['정책 건의', '시장 통계와 정보', '교육', '네트워킹', 'LP와 후속투자 연결', '기타'] },
       { id: 'i7', title: '[투자사] 7. 정책에 한마디', type: 'text' }
     ]
   }
@@ -65,22 +69,43 @@ function allQuestions_() {
   return out;
 }
 
+/** 문항 열 목록. 「기타」가 있는 문항은 바로 뒤에 「기타 내용」 열을 둔다 */
+function columns_() {
+  var cols = [];
+  allQuestions_().forEach(function (x) {
+    cols.push({ v: x.v, q: x.q, key: x.q.id, title: x.q.title });
+    if (x.q.other) cols.push({ v: x.v, q: x.q, key: x.q.id + '_etc', title: x.q.otherTitle, etc: true });
+  });
+  return cols;
+}
+
 function headers_() {
   var h = ['제출시각', '응답번호', '버전'];
-  allQuestions_().forEach(function (x) { h.push(x.q.title); });
+  columns_().forEach(function (c) { h.push(c.title); });
   h.push('clientId');
   return h;
 }
 
+/**
+ * 머리글이 현재 문항 구성과 다르면, 데이터 행이 없을 때만 1행을 새로 쓴다.
+ * 데이터 행이 있는데 다르면 쓰지 않고 오류를 낸다(열이 어긋난 채 쌓이지 않게).
+ */
 function sheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(SHEET_NAME);
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME, 0);
   }
-  if (sh.getLastRow() === 0) {
-    var h = headers_();
-    sh.getRange(1, 1, 1, h.length).setValues([h]).setFontWeight('bold');
+  var h = headers_();
+  var lastRow = sh.getLastRow();
+  var cur = lastRow === 0 ? [] : sh.getRange(1, 1, 1, Math.max(sh.getLastColumn(), h.length)).getDisplayValues()[0];
+  var same = cur.length >= h.length && h.every(function (t, i) { return cur[i] === t; }) &&
+    cur.slice(h.length).every(function (t) { return t === ''; });
+  if (!same) {
+    if (lastRow > 1) throw new Error('header_mismatch');
+    if (sh.getMaxColumns() < h.length) sh.insertColumnsAfter(sh.getMaxColumns(), h.length - sh.getMaxColumns());
+    sh.getRange(1, 1, 1, sh.getMaxColumns()).clearContent();
+    sh.getRange(1, 1, 1, h.length).setNumberFormat('@').setValues([h]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
   return sh;
@@ -116,7 +141,10 @@ function validate_(body) {
   var row = {};
   var qs = SPEC[v].questions;
   var allowedIds = {};
-  qs.forEach(function (q) { allowedIds[q.id] = true; });
+  qs.forEach(function (q) {
+    allowedIds[q.id] = true;
+    if (q.other) allowedIds[q.id + '_etc'] = true;
+  });
   for (var k in ans) {
     if (ans.hasOwnProperty(k) && !allowedIds[k]) return { err: 'unknown_question' };
   }
@@ -144,6 +172,16 @@ function validate_(body) {
       if (q.exclusive && seen[q.exclusive] && a.length > 1) return { err: 'exclusive_' + q.id };
       // 보기 순서로 정렬해 적는다
       row[q.id] = q.options.filter(function (o) { return seen[o]; }).join(', ');
+    }
+    if (q.other) {
+      var etc = ans[q.id + '_etc'];
+      if (etc === undefined || etc === null || etc === '') { row[q.id + '_etc'] = ''; continue; }
+      if (typeof etc !== 'string') return { err: 'bad_etc_' + q.id };
+      var picked = Array.isArray(a) ? a.indexOf(q.other) >= 0 : a === q.other;
+      if (!picked) return { err: 'etc_without_other_' + q.id };
+      etc = etc.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+      if (etc.length > OTHER_MAX) return { err: 'etc_too_long_' + q.id };
+      row[q.id + '_etc'] = safeText_(etc);
     }
   }
   return { version: v, clientId: cid, row: row };
@@ -185,7 +223,12 @@ function doPost(e) {
     return fail_('busy');
   }
   try {
-    var sh = sheet_();
+    var sh;
+    try {
+      sh = sheet_();
+    } catch (err) {
+      return fail_('header_mismatch');
+    }
     var lastRow = sh.getLastRow();
     var cidCol = headers_().length;
     // 같은 clientId면 기존 번호를 돌려준다(속도 제한보다 먼저: 재전송은 막지 않음)
@@ -204,8 +247,8 @@ function doPost(e) {
     var tz = 'Asia/Seoul';
     var ts = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
     var line = [ts, String(no), SPEC[r.version].label];
-    allQuestions_().forEach(function (x) {
-      line.push(x.v === r.version ? r.row[x.q.id] : '');
+    columns_().forEach(function (c) {
+      line.push(c.v === r.version ? (r.row[c.key] || '') : '');
     });
     line.push(r.clientId);
     if (lastRow + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 500);
@@ -223,7 +266,7 @@ function stats_() {
   var sh = sheet_();
   var lastRow = sh.getLastRow();
   var out = { total: 0, versions: {}, updatedAt: Utilities.formatDate(new Date(), 'Asia/Seoul', 'HH:mm:ss') };
-  var all = allQuestions_();
+  var cols = columns_();
   VERSION_ORDER.forEach(function (v) {
     out.versions[v] = { label: SPEC[v].label, n: 0, questions: {} };
     SPEC[v].questions.forEach(function (q) {
@@ -234,7 +277,7 @@ function stats_() {
     });
   });
   if (lastRow < 2) return out;
-  var width = 3 + all.length;
+  var width = 3 + cols.length;
   var data = sh.getRange(2, 1, lastRow - 1, width).getDisplayValues();
   var labelToV = {};
   VERSION_ORDER.forEach(function (v) { labelToV[SPEC[v].label] = v; });
@@ -243,14 +286,15 @@ function stats_() {
     if (!v) return;
     out.total++;
     out.versions[v].n++;
-    all.forEach(function (x, idx) {
-      if (x.v !== v || x.q.type === 'text') return;
+    // 「기타 내용」 열과 서술형은 집계하지 않는다(건수만, 내용은 내보내지 않음)
+    cols.forEach(function (c, idx) {
+      if (c.v !== v || c.etc || c.q.type === 'text') return;
       var cell = row[3 + idx];
       if (!cell) return;
-      var st = out.versions[v].questions[x.q.id];
+      var st = out.versions[v].questions[c.q.id];
       st.n++;
       // 보기 이름에 쉼표가 없으므로 쉼표로 나눌 수 있다
-      var picks = x.q.type === 'multi' ? cell.split(', ') : [cell];
+      var picks = c.q.type === 'multi' ? cell.split(', ') : [cell];
       picks.forEach(function (p) {
         if (st.counts.hasOwnProperty(p)) st.counts[p]++;
       });
@@ -265,7 +309,13 @@ function doGet(e) {
   var cache = CacheService.getScriptCache();
   var hit = cache.get('stats');
   if (hit) return ContentService.createTextOutput(hit).setMimeType(ContentService.MimeType.JSON);
-  var s = JSON.stringify({ ok: true, stats: stats_() });
+  var st;
+  try {
+    st = stats_();
+  } catch (err) {
+    return fail_('header_mismatch');
+  }
+  var s = JSON.stringify({ ok: true, stats: st });
   cache.put('stats', s, 10);
   return ContentService.createTextOutput(s).setMimeType(ContentService.MimeType.JSON);
 }

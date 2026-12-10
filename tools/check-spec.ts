@@ -2,11 +2,11 @@
 // 실행: npm run check:spec  (Node 22.18+ 타입 지우기 사용)
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import { VERSIONS } from '../src/questions.ts'
+import { OTHER_MAX, VERSIONS } from '../src/questions.ts'
 
 const code = readFileSync(new URL('../apps-script/Code.js', import.meta.url), 'utf8')
 const ctx: Record<string, unknown> = {}
-vm.runInNewContext(code + '\n;this.__SPEC = SPEC;', ctx)
+vm.runInNewContext(code + '\n;this.__SPEC = SPEC; this.__OTHER_MAX = OTHER_MAX;', ctx)
 const SPEC = ctx.__SPEC as Record<string, { label: string; questions: Array<Record<string, unknown>> }>
 
 let bad = 0
@@ -26,11 +26,16 @@ for (const [vid, ver] of Object.entries(VERSIONS)) {
     if ((g.max ?? null) !== (q.max ?? null)) fail(`${q.id} max`)
     if ((g.exclusive ?? null) !== (q.exclusive ?? null)) fail(`${q.id} exclusive`)
     if (!!g.balance !== !!q.balance) fail(`${q.id} balance`)
+    if ((g.other ?? null) !== (q.other ?? null)) fail(`${q.id} other`)
+    if (q.other && !(q.options ?? []).some((o) => o.v === q.other)) fail(`${q.id} other 값이 보기에 없음`)
+    if (g.other && !g.otherTitle) fail(`${q.id} otherTitle 없음`)
     const a = JSON.stringify((q.options ?? []).map((o) => o.v))
     const b = JSON.stringify((g.options as string[] | undefined) ?? [])
     if (a !== b) fail(`${q.id} 보기\n  front ${a}\n  gas   ${b}`)
     for (const o of q.options ?? []) if (o.v.includes(',')) fail(`${q.id} 값에 쉼표: ${o.v}`)
   })
 }
+const OTHER_MAX_GAS = (ctx as Record<string, unknown>).__OTHER_MAX
+if (OTHER_MAX_GAS !== OTHER_MAX) fail(`기타 글자 수 ${OTHER_MAX_GAS} != ${OTHER_MAX}`)
 if (bad) { console.error(`불일치 ${bad}건`); process.exit(1) }
 console.log('문항 정의 일치')

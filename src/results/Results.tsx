@@ -8,6 +8,12 @@ import qrUrl from './survey-qr.svg' // tools/make-qr.ts가 빌드 때 만드는 
 // 색은 dataviz 검증기로 확인한 값(어두운 네이비 바탕 #0F1E3D):
 //   막대(단일 계열) #1FA3A3, 밸런스 게임 A #1FA3A3 / B #DB8236 (명도 대역, CVD 구분, 대비 3:1 모두 통과)
 
+// 두 칸에 나눠 놓는 순서(칸마다 막대 줄 수가 비슷하도록). 여기 없는 선택형 문항은 오른쪽 칸 끝에 붙는다
+const LAYOUT: Record<VersionId, [string[], string[]]> = {
+  founder: [['f1', 'f2', 'f5'], ['f3', 'f4']],
+  investor: [['i1', 'i2', 'i4'], ['i3', 'i6']],
+}
+
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0)
 
 export default function Results() {
@@ -124,6 +130,10 @@ function VersionColumn({ id, stats }: { id: VersionId; stats: Stats | null }) {
   const vs = stats?.versions[id]
   const balance = ver.questions.find((q) => q.balance)!
   const others = ver.questions.filter((q) => !q.balance && q.type !== 'text')
+  const [leftIds, rightIds] = LAYOUT[id]
+  const pick = (ids: string[]) => ids.map((qid) => others.find((q) => q.id === qid)).filter((q): q is Question => !!q)
+  const left = pick(leftIds)
+  const right = [...pick(rightIds), ...others.filter((q) => !leftIds.includes(q.id) && !rightIds.includes(q.id))]
   return (
     <section className="flex min-h-0 flex-col" aria-label={`${ver.label} 응답`}>
       <h2 className="border-b border-[var(--grid)] pb-[0.5rem] text-[1.25rem] font-semibold">
@@ -133,9 +143,13 @@ function VersionColumn({ id, stats }: { id: VersionId; stats: Stats | null }) {
         </span>
       </h2>
       <BalancePanel q={balance} st={vs?.questions[balance.id]} />
-      <div className="mt-[1.25rem] grid min-h-0 flex-1 grid-cols-2 gap-x-[2rem] gap-y-[1.1rem]">
-        {others.map((q) => (
-          <BarPanel key={q.id} q={q} st={vs?.questions[q.id]} />
+      <div className="mt-[1.25rem] grid min-h-0 flex-1 grid-cols-2 gap-x-[2rem]">
+        {[left, right].map((col, i) => (
+          <div key={i} className="flex min-h-0 flex-col gap-y-[1.1rem]">
+            {col.map((q) => (
+              <BarPanel key={q.id} q={q} st={vs?.questions[q.id]} />
+            ))}
+          </div>
         ))}
       </div>
     </section>
