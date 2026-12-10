@@ -8,8 +8,20 @@ import { cn } from '@/lib/utils'
 import { submitSurvey, type Answers } from '@/api'
 import { OTHER_MAX, TEXT_MAX, VERSIONS, VERSION_ORDER, type Question, type VersionId } from '@/questions'
 import { getClientId, loadDone, saveDone, type DoneRecord } from '@/storage'
+import {
+  CONSENT_LABEL,
+  CONSENT_NOTICE,
+  EMAIL_MAX,
+  EMAIL_RE,
+  NAME_MAX,
+  ORG_MAX,
+  type Newsletter,
+} from '@/newsletter'
 
-type Phase = 'intro' | 'question' | 'sending' | 'error' | 'done'
+type NlForm = { consent: boolean; name: string; org: string; email: string }
+const EMPTY_NL: NlForm = { consent: false, name: '', org: '', email: '' }
+
+type Phase = 'intro' | 'question' | 'newsletter' | 'sending' | 'error' | 'done'
 
 export default function Survey() {
   const [done, setDone] = useState<DoneRecord | null>(() => loadDone())
@@ -19,6 +31,10 @@ export default function Survey() {
   const [dir, setDir] = useState(1)
   const [answers, setAnswers] = useState<Answers>({})
   const [celebrate, setCelebrate] = useState(false)
+  const [nl, setNl] = useState<NlForm>(EMPTY_NL)
+  const [subscribed, setSubscribed] = useState(false)
+  // 연락처는 화면 메모리에만 둔다(localStorage에 저장하지 않음). 재전송용으로만 보관
+  const lastNewsletter = useRef<Newsletter | null>(null)
   const honeypot = useRef<HTMLInputElement>(null)
   const reduce = useReducedMotion()
 
@@ -34,12 +50,19 @@ export default function Survey() {
   const start = (v: VersionId) => {
     setVersion(v)
     setAnswers({})
+    setNl(EMPTY_NL)
     setDir(1)
     setStep(0)
     setPhase('question')
   }
 
   const back = useCallback(() => {
+    if (phase === 'newsletter') {
+      setDir(-1)
+      setStep(total - 1)
+      setPhase('question')
+      return
+    }
     if (phase !== 'question') return
     if (step === 0) {
       setDir(-1)
@@ -47,11 +70,12 @@ export default function Survey() {
       return
     }
     goTo(step - 1, -1)
-  }, [phase, step, goTo])
+  }, [phase, step, total, goTo])
 
   const send = useCallback(
-    async (finalAnswers: Answers) => {
+    async (finalAnswers: Answers, newsletter: Newsletter | null) => {
       if (!version) return
+      lastNewsletter.current = newsletter
       setPhase('sending')
       try {
         const r = await submitSurvey({
@@ -59,11 +83,15 @@ export default function Survey() {
           clientId: getClientId(),
           answers: cleanAnswers(VERSIONS[version].questions, finalAnswers),
           website: honeypot.current?.value ?? '',
+          ...(newsletter ? { newsletter } : {}),
         })
         const rec: DoneRecord = { no: r.no, submittedAt: r.submittedAt, version }
         saveDone(rec)
         setDone(rec)
         setCelebrate(!r.duplicate)
+        setSubscribed(!!newsletter && !r.duplicate)
+        lastNewsletter.current = null
+        setNl(EMPTY_NL)
         setPhase('done')
       } catch {
         setPhase('error')
@@ -73,12 +101,16 @@ export default function Survey() {
   )
 
   const next = useCallback(
-    (a: Answers = answers) => {
+    (_a: Answers = answers) => {
       if (!q) return
       if (step + 1 < total) goTo(step + 1, 1)
-      else void send(a)
+      else {
+        // 문항 7개 뒤 마지막 단계: 뉴스레터 신청(선택)
+        setDir(1)
+        setPhase('newsletter')
+      }
     },
-    [answers, q, step, total, goTo, send],
+    [answers, q, step, total, goTo],
   )
 
   const timer = useRef<number | undefined>(undefined)
@@ -156,7 +188,8 @@ export default function Survey() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const progressValue = phase === 'question' && total ? ((step + 1) / total) * 100 : 0
+  const progressValue =
+    phase === 'newsletter' ? 100 : phase === 'question' && total ? ((step + 1) / total) * 100 : 0
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pb-8 sm:px-8">
@@ -169,7 +202,7 @@ export default function Survey() {
       </div>
 
       <header className="flex h-16 items-center gap-3 pt-2">
-        {phase === 'question' ? (
+        {phase === 'question' || phase === 'newsletter' ? (
           <>
             <Button
               variant="ghost"
@@ -182,11 +215,11 @@ export default function Survey() {
             </Button>
             <Progress
               value={progressValue}
-              aria-label={`${total}문항 중 ${step + 1}번째`}
+              aria-label={phase === 'newsletter' ? '마지막 단계' : `${total}문항 중 ${step + 1}번째`}
               className="h-1.5 flex-1 bg-muted [&>[data-slot=progress-indicator]]:bg-teal [&>[data-slot=progress-indicator]]:duration-500"
             />
-            <span className="w-12 text-right text-sm tabular-nums text-muted-foreground">
-              {step + 1} / {total}
+            <span className="min-w-12 text-right text-sm tabular-nums whitespace-nowrap text-muted-foreground">
+              {phase === 'newsletter' ? '마지막 단계' : `${step + 1} / ${total}`}
             </span>
           </>
         ) : (
@@ -214,7 +247,16 @@ export default function Survey() {
                 onToggle={toggleMulti}
                 onText={setText}
                 onNext={() => next()}
-                isLast={step === total - 1}
+                isLast={false}
+              />
+            </Slide>
+          )}
+          {phase === 'newsletter' && (
+            <Slide key="newsletter" dir={dir} reduce={!!reduce}>
+              <NewsletterStep
+                form={nl}
+                onChange={setNl}
+                onSubmit={(n) => void send(answers, n)}
               />
             </Slide>
           )}
@@ -235,7 +277,7 @@ export default function Survey() {
                     네트워크가 불안정할 수 있습니다. 잠시 뒤 다시 눌러 주세요. 계속 안 되면 부스 직원에게 알려 주세요.
                   </p>
                 </div>
-                <Button size="lg" className="h-14 rounded-xl text-base" onClick={() => void send(answers)}>
+                <Button size="lg" className="h-14 rounded-xl text-base" onClick={() => void send(answers, lastNewsletter.current)}>
                   다시 보내기
                 </Button>
               </div>
@@ -243,7 +285,7 @@ export default function Survey() {
           )}
           {phase === 'done' && done && (
             <Slide key="done" dir={1} reduce={!!reduce}>
-              <Done record={done} celebrate={celebrate} />
+              <Done record={done} celebrate={celebrate} subscribed={subscribed} />
             </Slide>
           )}
         </AnimatePresence>
@@ -293,7 +335,7 @@ function Intro({ onStart }: { onStart: (v: VersionId) => void }) {
         <span className="text-teal-deep">선물</span> 받아 가세요
       </h1>
       <p className="mt-4 text-base text-muted-foreground">
-        이름이나 연락처는 묻지 않습니다. 응답은 익명 통계로만 씁니다.
+        설문 응답은 익명 통계로만 씁니다. 뉴스레터를 원하실 때만 연락처를 따로 받습니다.
       </p>
 
       <h2 className="mt-12 text-sm font-semibold text-muted-foreground" id="who">
@@ -376,7 +418,7 @@ function QuestionView({
       )}
 
       {q.type === 'text' ? (
-        <TextAnswer q={q} value={(value as string) ?? ''} onText={onText} onNext={onNext} headingId={headingId} />
+        <TextAnswer q={q} value={(value as string) ?? ''} onText={onText} onNext={onNext} headingId={headingId} isLast={isLast} />
       ) : q.balance ? (
         <Balance q={q} selected={selected[0]} onPick={onSingle} headingId={headingId} />
       ) : (
@@ -529,12 +571,14 @@ function TextAnswer({
   onText,
   onNext,
   headingId,
+  isLast,
 }: {
   q: Question
   value: string
   onText: (v: string) => void
   onNext: () => void
   headingId: string
+  isLast: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   return (
@@ -565,10 +609,127 @@ function TextAnswer({
             onNext()
           }}
         >
-          건너뛰고 제출
+          {isLast ? '건너뛰고 제출' : '건너뛰기'}
         </Button>
         <Button size="lg" className="h-14 flex-[1.4] rounded-xl text-base" onClick={onNext} disabled={!value.trim()}>
-          제출하기
+          {isLast ? '제출하기' : '다음'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function NewsletterStep({
+  form,
+  onChange,
+  onSubmit,
+}: {
+  form: NlForm
+  onChange: (f: NlForm) => void
+  onSubmit: (n: Newsletter | null) => void
+}) {
+  const [tried, setTried] = useState(false)
+  const name = form.name.trim()
+  const org = form.org.trim()
+  const email = form.email.trim()
+  const errors = {
+    name: !name ? '성함을 적어 주세요' : '',
+    org: !org ? '소속을 적어 주세요' : '',
+    email: !email ? '이메일을 적어 주세요' : !EMAIL_RE.test(email) ? '이메일 주소 형식을 확인해 주세요' : '',
+  }
+  const valid = !errors.name && !errors.org && !errors.email
+  const set = (k: keyof NlForm, v: string | boolean) => onChange({ ...form, [k]: v })
+
+  const apply = () => {
+    setTried(true)
+    if (!form.consent || !valid) {
+      const first = !errors.name ? (!errors.org ? 'nl-email' : 'nl-org') : 'nl-name'
+      document.getElementById(first)?.focus()
+      return
+    }
+    onSubmit({ consent: true, name, org, email })
+  }
+
+  const field = (id: 'name' | 'org' | 'email', label: string, max: number, extra: React.InputHTMLAttributes<HTMLInputElement>) => {
+    const err = tried ? errors[id] : ''
+    return (
+      <div>
+        <label htmlFor={`nl-${id}`} className="text-sm font-medium">
+          {label}
+        </label>
+        <input
+          id={`nl-${id}`}
+          value={form[id]}
+          maxLength={max}
+          onChange={(e) => set(id, e.target.value)}
+          aria-invalid={!!err || undefined}
+          aria-describedby={err ? `nl-${id}-err` : undefined}
+          className="mt-1.5 h-12 w-full rounded-xl border border-input bg-card px-4 text-[1.0625rem] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+          {...extra}
+        />
+        {err && (
+          <p id={`nl-${id}-err`} className="mt-1 text-sm text-destructive">
+            {err}
+          </p>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-1 flex-col pt-6 sm:pt-10">
+      <p className="text-sm font-semibold text-teal-deep">선택</p>
+      <h1 id="nl-title" className="mt-2 text-2xl leading-snug font-bold tracking-tight sm:text-[1.75rem]">
+        KAIA 뉴스레터를 받아 보시겠어요?
+      </h1>
+      <p className="mt-2 text-sm text-muted-foreground">신청하지 않아도 설문은 그대로 제출됩니다.</p>
+
+      <dl className="mt-6 space-y-1.5 rounded-xl bg-muted/60 px-4 py-3.5 text-[0.8125rem] leading-relaxed">
+        {CONSENT_NOTICE.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[6.5rem_1fr] gap-2">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <label className="mt-5 flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50">
+        <input
+          type="checkbox"
+          checked={form.consent}
+          onChange={(e) => {
+            set('consent', e.target.checked)
+            if (!e.target.checked) setTried(false)
+          }}
+          className="size-5 shrink-0 accent-[var(--brand-teal-deep)]"
+        />
+        <span className="text-[0.9375rem] font-medium">{CONSENT_LABEL}</span>
+      </label>
+      {tried && !form.consent && <p className="mt-1 text-sm text-destructive">신청하려면 동의에 체크해 주세요</p>}
+
+      {form.consent && (
+        <div className="mt-5 space-y-4" role="group" aria-labelledby="nl-title">
+          {field('name', '성함', NAME_MAX, { autoComplete: 'name', autoFocus: true })}
+          {field('org', '소속', ORG_MAX, { autoComplete: 'organization' })}
+          {field('email', '이메일', EMAIL_MAX, {
+            type: 'email',
+            inputMode: 'email',
+            autoComplete: 'email',
+            placeholder: 'name@example.com',
+            onKeyDown: (e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) apply()
+            },
+          })}
+        </div>
+      )}
+
+      {/* 입력 칸이 많아 화면 아래 고정 대신 흐름 끝에 둔다(휴대폰 자판이 칸을 가리지 않게) */}
+      <div className="mt-auto flex flex-col gap-2.5 pt-8 pb-1">
+        <Button size="lg" className="h-14 w-full rounded-xl text-base" onClick={apply} disabled={!form.consent}>
+          신청하고 제출
+        </Button>
+        <Button variant="outline" size="lg" className="h-14 w-full rounded-xl text-base" onClick={() => onSubmit(null)}>
+          신청 없이 제출
         </Button>
       </div>
     </div>
@@ -582,7 +743,7 @@ function formatTime(s: string) {
   return `${Number(m[2])}월 ${Number(m[3])}일 ${m[4]}:${m[5]}`
 }
 
-function Done({ record, celebrate }: { record: DoneRecord; celebrate: boolean }) {
+function Done({ record, celebrate, subscribed }: { record: DoneRecord; celebrate: boolean; subscribed: boolean }) {
   const reduce = useReducedMotion()
   const fired = useRef(false)
   const no = useMemo(() => String(record.no).padStart(3, '0'), [record.no])
@@ -626,6 +787,7 @@ function Done({ record, celebrate }: { record: DoneRecord; celebrate: boolean })
       <p className="mt-8 text-sm text-muted-foreground">
         {VERSIONS[record.version].label} 응답이 저장되었습니다. 이 기기에서는 한 번만 참여할 수 있습니다.
       </p>
+      {subscribed && <p className="mt-2 text-sm text-muted-foreground">뉴스레터 신청도 접수했습니다.</p>}
     </div>
   )
 }

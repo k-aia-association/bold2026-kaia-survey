@@ -4,7 +4,8 @@
  * doPost: 응답 1건을 검증하고 시트에 적은 뒤 응답 번호를 돌려준다.
  * doGet ?action=stats: 선택형 문항 집계 숫자만 돌려준다(서술형, 개별 응답 없음).
  *
- * 개인정보(이름, 연락처, IP, UA)는 받지도 적지도 않는다.
+ * 설문 응답에는 개인정보(이름, 연락처, IP, UA)를 받지도 적지도 않는다.
+ * 뉴스레터 신청(선택, 동의한 경우만)의 성함, 소속, 이메일은 「뉴스레터 신청」 탭에만 따로 적는다.
  * 허용값은 아래 SPEC에만 있고, 프런트 src/questions.ts와 같아야 한다(tools/check-spec.ts로 대조).
  */
 
@@ -13,6 +14,16 @@ var TEXT_MAX = 200;
 var RATE_LIMIT_PER_MIN = 60;
 
 var OTHER_MAX = 50; // 「기타」 직접 입력 최대 글자 수
+
+// 뉴스레터 신청(선택). 연락처는 응답 탭과 분리된 이 탭에만 둔다.
+// 응답 번호, clientId, 응답 내용은 적지 않고, 새 행은 탭 안 무작위 위치에 끼워 넣어 응답 탭과 줄 순서로 이어지지 않게 한다.
+var NEWS_SHEET_NAME = '뉴스레터 신청';
+var NEWS_HEADERS = ['신청일', '버전', '성함', '소속', '이메일', '동의 문구 버전'];
+var CONSENT_VERSION = 'v1-261210'; // 화면 동의 문구(src/newsletter.ts)를 바꾸면 함께 올린다
+var NAME_MAX = 30;
+var ORG_MAX = 50;
+var EMAIL_MAX = 100;
+var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 var SPEC = {
   founder: {
@@ -184,7 +195,68 @@ function validate_(body) {
       row[q.id + '_etc'] = safeText_(etc);
     }
   }
-  return { version: v, clientId: cid, row: row };
+  var nl = validateNewsletter_(body.newsletter);
+  if (nl.err) return { err: nl.err };
+  return { version: v, clientId: cid, row: row, contact: nl.contact };
+}
+
+function cleanField_(x) {
+  return String(x).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+/** 동의(consent === true)했을 때만 연락처를 받는다. 동의 없이 연락처가 오면 거부 */
+function validateNewsletter_(n) {
+  if (n === undefined || n === null) return { contact: null };
+  if (typeof n !== 'object' || Array.isArray(n)) return { err: 'bad_newsletter' };
+  var keys = ['consent', 'name', 'org', 'email'];
+  for (var k in n) {
+    if (n.hasOwnProperty(k) && keys.indexOf(k) < 0) return { err: 'bad_newsletter' };
+  }
+  var has = function (x) { return x !== undefined && x !== null && x !== ''; };
+  if (n.consent !== true) {
+    if (has(n.name) || has(n.org) || has(n.email)) return { err: 'contact_without_consent' };
+    return { contact: null };
+  }
+  if (typeof n.name !== 'string' || typeof n.org !== 'string' || typeof n.email !== 'string') return { err: 'bad_contact' };
+  var name = cleanField_(n.name);
+  var org = cleanField_(n.org);
+  var email = cleanField_(n.email).toLowerCase();
+  if (!name || !org || !email) return { err: 'contact_required' };
+  if (name.length > NAME_MAX || org.length > ORG_MAX || email.length > EMAIL_MAX) return { err: 'contact_too_long' };
+  if (!EMAIL_RE.test(email)) return { err: 'bad_email' };
+  return { contact: { name: safeText_(name), org: safeText_(org), email: safeText_(email) } };
+}
+
+function newsSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(NEWS_SHEET_NAME);
+  if (!sh) sh = ss.insertSheet(NEWS_SHEET_NAME);
+  if (sh.getLastRow() === 0) {
+    sh.getRange(1, 1, 1, NEWS_HEADERS.length).setNumberFormat('@').setValues([NEWS_HEADERS]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+
+/** 같은 이메일이 있으면 새 줄을 만들지 않는다. 새 줄은 머리글 아래 무작위 위치에 끼워 넣는다 */
+function saveContact_(version, c) {
+  var sh = newsSheet_();
+  var last = sh.getLastRow();
+  if (last > 1) {
+    var dup = sh.getRange(2, 5, last - 1, 1).createTextFinder(c.email).matchEntireCell(true).matchCase(false).findNext();
+    if (dup) return;
+  }
+  var pos = 2 + Math.floor(Math.random() * last); // 2 ~ last+1
+  if (pos <= last) {
+    sh.insertRowBefore(pos);
+  } else if (pos > sh.getMaxRows()) {
+    sh.insertRowsAfter(sh.getMaxRows(), 100);
+  }
+  var day = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  sh.getRange(pos, 1, 1, NEWS_HEADERS.length)
+    .setNumberFormat('@')
+    .setFontWeight('normal')
+    .setValues([[day, SPEC[version].label, c.name, c.org, c.email, CONSENT_VERSION]]);
 }
 
 /** 전체 제출 속도 제한: 최근 1분(분 단위 버킷 2개) 제출 수가 상한을 넘으면 거부 */
@@ -254,6 +326,8 @@ function doPost(e) {
     if (lastRow + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 500);
     // 일반 텍스트 서식으로 적어 날짜, 수식 자동 변환을 막는다
     sh.getRange(lastRow + 1, 1, 1, line.length).setNumberFormat('@').setValues([line]);
+    // 연락처는 같은 잠금 안에서 별도 탭에만 적는다(중복 재전송이면 위에서 이미 돌아감)
+    if (r.contact) saveContact_(r.version, r.contact);
     SpreadsheetApp.flush();
     CacheService.getScriptCache().remove('stats');
     return json_({ ok: true, duplicate: false, no: no, submittedAt: ts });

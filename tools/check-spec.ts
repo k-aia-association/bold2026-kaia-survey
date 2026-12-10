@@ -3,10 +3,11 @@
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { OTHER_MAX, VERSIONS } from '../src/questions.ts'
+import * as NL from '../src/newsletter.ts'
 
 const code = readFileSync(new URL('../apps-script/Code.js', import.meta.url), 'utf8')
 const ctx: Record<string, unknown> = {}
-vm.runInNewContext(code + '\n;this.__SPEC = SPEC; this.__OTHER_MAX = OTHER_MAX;', ctx)
+vm.runInNewContext(code + '\n;this.__SPEC = SPEC; this.__OTHER_MAX = OTHER_MAX; this.__NL = { CONSENT_VERSION, NAME_MAX, ORG_MAX, EMAIL_MAX, EMAIL_RE: EMAIL_RE.source };', ctx)
 const SPEC = ctx.__SPEC as Record<string, { label: string; questions: Array<Record<string, unknown>> }>
 
 let bad = 0
@@ -37,5 +38,10 @@ for (const [vid, ver] of Object.entries(VERSIONS)) {
 }
 const OTHER_MAX_GAS = (ctx as Record<string, unknown>).__OTHER_MAX
 if (OTHER_MAX_GAS !== OTHER_MAX) fail(`기타 글자 수 ${OTHER_MAX_GAS} != ${OTHER_MAX}`)
+const G = (ctx as Record<string, Record<string, unknown>>).__NL
+for (const k of ['CONSENT_VERSION', 'NAME_MAX', 'ORG_MAX', 'EMAIL_MAX'] as const) {
+  if (G[k] !== NL[k]) fail(`뉴스레터 ${k} ${G[k]} != ${NL[k]}`)
+}
+if (G.EMAIL_RE !== NL.EMAIL_RE.source) fail('뉴스레터 EMAIL_RE 다름')
 if (bad) { console.error(`불일치 ${bad}건`); process.exit(1) }
 console.log('문항 정의 일치')

@@ -1,5 +1,6 @@
 import { WEB_APP_URL } from './config'
 import type { VersionId } from './questions'
+import type { Newsletter } from './newsletter'
 
 export type Answers = Record<string, string | string[]>
 
@@ -18,6 +19,7 @@ export async function submitSurvey(payload: {
   clientId: string
   answers: Answers
   website: string
+  newsletter?: Newsletter
 }): Promise<SubmitResult> {
   const res = await fetch(WEB_APP_URL, {
     method: 'POST',
