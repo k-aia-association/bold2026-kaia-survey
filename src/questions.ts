@@ -137,8 +137,10 @@ export const VERSIONS: Record<VersionId, Version> = {
     questions: [
       {
         id: 'i1',
-        type: 'single',
+        // 창업기획자와 벤처투자회사 등 여러 라이선스를 함께 가질 수 있어 복수 선택
+        type: 'multi',
         title: '어디에서 일하고 계신가요?',
+        help: '해당하는 것을 모두 골라 주세요',
         resultTitle: '소속',
         other: '기타',
         options: [

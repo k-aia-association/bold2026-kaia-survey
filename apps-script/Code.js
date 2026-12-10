@@ -52,7 +52,7 @@ var SPEC = {
   investor: {
     label: '투자사 및 유관기관',
     questions: [
-      { id: 'i1', title: '[투자사] 1. 소속', type: 'single', other: '기타', otherTitle: '[투자사] 1. 기타 내용',
+      { id: 'i1', title: '[투자사] 1. 소속', type: 'multi', other: '기타', otherTitle: '[투자사] 1. 기타 내용',
         options: ['창업기획자(AC)', '벤처투자회사(VC)', '기업형 벤처투자회사(CVC)', '엔젤투자자', '공공기관과 창업지원기관', '기타'] },
       { id: 'i2', title: '[투자사] 2. 2027년 초기투자 시장 전망', type: 'single',
         options: ['좋아질 것', '비슷할 것', '나빠질 것'] },

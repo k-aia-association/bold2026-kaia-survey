@@ -20,6 +20,9 @@ import {
   type Newsletter,
 } from '@/newsletter'
 
+// 단일 선택 자동 넘김 전에 선택 표시를 보여 주는 시간
+const AUTO_ADVANCE_MS = 400
+
 type NlForm = { consent: boolean; name: string; org: string; email: string }
 const EMPTY_NL: NlForm = { consent: false, name: '', org: '', email: '' }
 
@@ -39,15 +42,26 @@ export default function Survey() {
   const lastNewsletter = useRef<Newsletter | null>(null)
   const honeypot = useRef<HTMLInputElement>(null)
   const reduce = useReducedMotion()
+  const timer = useRef<number | undefined>(undefined)
+  // 자동 넘김 예약이 걸린 문항 id. 같은 문항에서 두 번 넘어가지 않게 넘길 때 비운다
+  const pending = useRef<string | null>(null)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
 
   const questions = version ? VERSIONS[version].questions : []
   const q: Question | undefined = questions[step]
   const total = questions.length
 
-  const goTo = useCallback((next: number, d: number) => {
-    setDir(d)
-    setStep(next)
-  }, [])
+  // 이미 답한 문항에 다시 들어오면(뒤로 가기 등) 자동으로 넘기지 않고 「다음」 버튼으로 진행한다
+  const [revisit, setRevisit] = useState(false)
+  const goTo = useCallback(
+    (next: number, d: number) => {
+      setDir(d)
+      setStep(next)
+      const nq = questions[next]
+      setRevisit(!!nq && answers[nq.id] !== undefined)
+    },
+    [questions, answers],
+  )
 
   const start = (v: VersionId) => {
     setVersion(v)
@@ -55,13 +69,17 @@ export default function Survey() {
     setNl(EMPTY_NL)
     setDir(1)
     setStep(0)
+    setRevisit(false)
     setPhase('question')
   }
 
   const back = useCallback(() => {
+    window.clearTimeout(timer.current)
+    pending.current = null
     if (phase === 'newsletter') {
       setDir(-1)
       setStep(total - 1)
+      setRevisit(true)
       setPhase('question')
       return
     }
@@ -115,7 +133,6 @@ export default function Survey() {
     [answers, q, step, total, goTo],
   )
 
-  const timer = useRef<number | undefined>(undefined)
   // 화면 전환 중 사라지는 문항을 누른 경우를 막으려고 문항 id를 함께 받는다
   const isCurrent = (qid: string, value: string) =>
     !!q && q.id === qid && !!q.options?.some((o) => o.v === value)
@@ -131,8 +148,15 @@ export default function Survey() {
     const a = { ...answers, [q.id]: value }
     if (q.other) delete a[`${q.id}_etc`]
     setAnswers(a)
-    // 고른 표시를 잠깐 보여 준 뒤 다음 문항으로(연속 탭은 마지막 것만)
-    timer.current = window.setTimeout(() => next(a), reduce ? 60 : 260)
+    if (revisit) return // 다시 본 문항은 「다음」 버튼으로 진행
+    // 체크와 테두리가 보이도록 AUTO_ADVANCE_MS 머문 뒤 넘긴다. 머무는 동안 다시 고르면 타이머를 새로 건다
+    pending.current = q.id
+    const qid0 = q.id
+    timer.current = window.setTimeout(() => {
+      if (pending.current !== qid0) return
+      pending.current = null
+      next(a)
+    }, AUTO_ADVANCE_MS)
   }
 
   const toggleMulti = (qid: string, value: string) => {
@@ -250,6 +274,7 @@ export default function Survey() {
                 onText={setText}
                 onNext={() => next()}
                 isLast={false}
+                revisit={revisit}
               />
             </Slide>
           )}
@@ -382,6 +407,7 @@ function QuestionView({
   onText,
   onNext,
   isLast,
+  revisit,
 }: {
   q: Question
   index: number
@@ -393,13 +419,26 @@ function QuestionView({
   onText: (v: string) => void
   onNext: () => void
   isLast: boolean
+  revisit: boolean
 }) {
   const headingId = `q-${q.id}`
   const helpId = `q-${q.id}-help`
   const selected = Array.isArray(value) ? value : value ? [value] : []
   const atMax = q.type === 'multi' && !!q.max && selected.length >= q.max
   const otherOn = !!q.other && selected.includes(q.other)
-  const showNext = q.type === 'multi' || otherOn
+  const showNext = q.type === 'multi' || otherOn || (q.type === 'single' && revisit && selected.length > 0)
+  // 단일 선택 안내 줄. 기타(직접 입력)가 있는 문항과 다시 본 문항은 자동으로 넘어가지 않으므로 앞 문장만
+  const help =
+    q.help ??
+    (q.type !== 'single'
+      ? undefined
+      : q.balance
+        ? revisit
+          ? '둘 중 하나를 골라 주세요'
+          : '둘 중 하나를 누르면 바로 넘어가요'
+        : q.other || revisit
+          ? '하나만 골라 주세요'
+          : '하나만 골라 주세요. 고르면 바로 다음으로 넘어가요')
 
   return (
     <div className="flex flex-1 flex-col pt-6 sm:pt-10">
@@ -409,9 +448,9 @@ function QuestionView({
       <h1 id={headingId} className="mt-2 text-2xl leading-snug font-bold tracking-tight sm:text-[1.75rem]">
         {q.title}
       </h1>
-      {q.help && (
+      {help && (
         <p id={helpId} className="mt-2 text-sm text-muted-foreground">
-          {q.help}
+          {help}
           {q.type === 'multi' && q.max ? (
             <span className="ml-1 tabular-nums" aria-live="polite">
               ({selected.length}/{q.max})
@@ -423,14 +462,23 @@ function QuestionView({
       {q.type === 'text' ? (
         <TextAnswer q={q} value={(value as string) ?? ''} onText={onText} onNext={onNext} headingId={headingId} isLast={isLast} />
       ) : q.balance ? (
-        <Balance q={q} selected={selected[0]} onPick={onSingle} headingId={headingId} />
+        <>
+          <Balance q={q} selected={selected[0]} onPick={onSingle} headingId={headingId} helpId={help ? helpId : undefined} />
+          {showNext && (
+            <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-background via-background pt-6 pb-1">
+              <Button size="lg" className="h-14 w-full rounded-xl text-base" onClick={onNext}>
+                다음
+              </Button>
+            </div>
+          )}
+        </>
       ) : (
         <>
           <div
             className="mt-7 flex flex-col gap-2.5"
             role={q.type === 'single' ? 'radiogroup' : 'group'}
             aria-labelledby={headingId}
-            aria-describedby={q.help ? helpId : undefined}
+            aria-describedby={help ? helpId : undefined}
           >
             {q.options!.map((opt, i) => {
               const on = selected.includes(opt.v)
@@ -522,11 +570,13 @@ function Balance({
   selected,
   onPick,
   headingId,
+  helpId,
 }: {
   q: Question
   selected: string | undefined
   onPick: (qid: string, v: string) => void
   headingId: string
+  helpId?: string
 }) {
   const [a, b] = q.options!
   const card = (opt: { v: string; label: string }, side: 'a' | 'b', key: string) => {
@@ -540,17 +590,22 @@ function Balance({
         onClick={() => onPick(q.id, opt.v)}
         className={cn(
           'relative flex min-h-36 flex-1 flex-col justify-between rounded-2xl p-5 text-left transition-[transform,background-color,box-shadow] duration-200 focus-visible:ring-3 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:outline-none active:scale-[0.98] sm:min-h-52',
-          side === 'a' ? 'bg-primary text-primary-foreground' : 'bg-teal-soft text-foreground',
-          on && 'shadow-[0_0_0_3px_var(--brand-teal)]',
-          selected && !on && 'opacity-55',
+          // 두 카드는 같은 채도, 비슷한 명도의 진한 바탕 + 흰 글자(흰 글자 대비 A 4.92:1, B 4.90:1).
+          // 결과 화면 막대 A #1FA3A3, B #DB8236과 같은 색상(hue)을 한 단계 진하게 쓴다
+          side === 'a' ? 'bg-[#177D7D]' : 'bg-[#A85E1F]',
+          'text-white',
+          on && (side === 'a' ? 'ring-4 ring-[#177D7D]/35 ring-offset-2 ring-offset-background' : 'ring-4 ring-[#A85E1F]/35 ring-offset-2 ring-offset-background'),
         )}
       >
-        <span className={cn('text-xs font-semibold tracking-widest', side === 'a' ? 'text-white/70' : 'text-teal-deep')}>
-          {key}
-        </span>
+        <span className="text-xs font-semibold tracking-widest text-white/80">{key}</span>
         <span className="mt-6 text-xl leading-snug font-bold">{opt.label}</span>
         {on && (
-          <span className="absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-teal text-white">
+          <span
+            className={cn(
+              'absolute top-4 right-4 flex size-7 items-center justify-center rounded-full bg-white',
+              side === 'a' ? 'text-[#177D7D]' : 'text-[#A85E1F]',
+            )}
+          >
             <Check className="size-4" strokeWidth={3} aria-hidden="true" />
           </span>
         )}
@@ -558,7 +613,7 @@ function Balance({
     )
   }
   return (
-    <div className="mt-7 flex flex-col items-stretch gap-3 sm:flex-row" role="radiogroup" aria-labelledby={headingId}>
+    <div className="mt-7 flex flex-col items-stretch gap-3 sm:flex-row" role="radiogroup" aria-labelledby={headingId} aria-describedby={helpId}>
       {card(a, 'a', 'A')}
       <div className="flex items-center justify-center" aria-hidden="true">
         <span className="text-sm font-black tracking-widest text-muted-foreground">VS</span>
