@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fetchStats, type QuestionStat, type Stats } from '@/api'
 import { RESULTS_REFRESH_MS } from '@/config'
 import { VERSIONS, VERSION_ORDER, type Question, type VersionId } from '@/questions'
+import qrUrl from './survey-qr.svg' // tools/make-qr.ts가 빌드 때 만드는 정적 SVG(설문 주소)
 
 // 부스 모니터(16:9)용 실시간 결과. 선택형 문항 집계 숫자만 보인다(서술형, 개별 응답 없음).
 // 색은 dataviz 검증기로 확인한 값(어두운 네이비 바탕 #0F1E3D):
@@ -56,10 +57,12 @@ export default function Results() {
         </div>
       </header>
 
-      <div className="mt-[1.5rem] grid min-h-0 flex-1 grid-cols-2 gap-[2.5rem]">
+      {/* 오른쪽 띠: 참가자가 자기 휴대폰으로 찍는 설문 QR. 1366x768에서도 220px 이상 */}
+      <div className="mt-[1.5rem] grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_max(250px,18rem)] gap-[2.5rem]">
         {VERSION_ORDER.map((v) => (
           <VersionColumn key={v} id={v} stats={stats} />
         ))}
+        <JoinPanel />
       </div>
 
       <footer className="mt-[0.75rem] flex justify-between text-[0.8125rem] text-[var(--text-secondary)]">
@@ -69,6 +72,32 @@ export default function Results() {
         </span>
       </footer>
     </div>
+  )
+}
+
+function JoinPanel() {
+  return (
+    <aside className="flex flex-col items-center text-center" aria-label="설문 참여 안내">
+      <p className="text-[max(15px,1.125rem)] font-semibold text-[var(--text-secondary)]">아직 참여 전이라면</p>
+      <p className="mt-[0.4rem] text-[max(20px,1.75rem)] leading-snug font-bold">
+        휴대폰으로 찍고
+        <br />
+        1분 설문
+      </p>
+      <div className="mt-[1rem] rounded-[12px] bg-white p-[max(10px,0.75rem)]">
+        <img
+          src={qrUrl}
+          alt="설문 주소 QR 코드"
+          className="block aspect-square w-[max(220px,16rem)]"
+          style={{ imageRendering: 'pixelated' }}
+        />
+      </div>
+      <p className="mt-[1rem] text-[max(16px,1.25rem)] font-semibold">
+        끝내면 부스에서
+        <br />
+        선물을 드려요
+      </p>
+    </aside>
   )
 }
 
@@ -202,10 +231,10 @@ function BarPanel({ q, st }: { q: Question; st?: QuestionStat }) {
           return (
             <li
               key={r.v}
-              className="grid grid-cols-[minmax(0,11.5rem)_1fr_2.75rem] items-center gap-[0.6rem]"
+              className="grid grid-cols-[minmax(0,10.5rem)_minmax(2rem,1fr)_2.75rem] items-center gap-[0.6rem]"
               title={`${r.label} ${r.count}명`}
             >
-              <span className={`truncate text-[var(--text-secondary)] ${many ? 'text-[0.78rem]' : 'text-[0.84rem]'}`}>{r.label}</span>
+              <span className={`truncate text-[var(--text-secondary)] ${many ? 'text-[0.78rem]' : 'text-[0.84rem]'}`}>{r.short ?? r.label}</span>
               <span className="relative h-[0.75rem]">
                 <span className="absolute inset-y-0 left-0 w-full bg-[var(--track)]" />
                 <span

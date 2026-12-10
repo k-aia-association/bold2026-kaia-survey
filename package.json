@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run check:spec && tsc -b && vite build",
+    "build": "npm run check:spec && npm run qr && tsc -b && vite build",
     "preview": "vite preview",
     "check:spec": "node tools/check-spec.ts",
-    "copy:dump": "node tools/dump-copy.ts"
+    "copy:dump": "node tools/dump-copy.ts",
+    "qr": "node tools/make-qr.ts"
   },
   "dependencies": {
     "canvas-confetti": "^1.9.4",
@@ -26,9 +27,11 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/canvas-confetti": "^1.9.0",
     "@types/node": "^26.6.6",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "qrcode": "^1.5.4",
     "tailwindcss": "^4.3.5",
     "typescript": "~7.0.2",
     "vite": "^8.4.0"

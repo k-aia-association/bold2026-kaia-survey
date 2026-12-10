@@ -10,7 +10,7 @@ for (const v of Object.values(VERSIONS)) {
     if (q.help) lines.push(`   - ${q.help}`)
     if (q.placeholder) lines.push(`   - ${q.placeholder}`)
     if (q.resultTitle) lines.push(`   - 결과 화면 제목: ${q.resultTitle}`)
-    for (const o of q.options ?? []) lines.push(`   - ${o.label}`)
+    for (const o of q.options ?? []) lines.push(`   - ${o.label}${o.short ? ` (결과 화면: ${o.short})` : ""}`)
   })
   lines.push('')
 }

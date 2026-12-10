@@ -7,6 +7,7 @@ export type VersionId = 'founder' | 'investor'
 export type Option = {
   v: string // 시트에 적히는 값
   label: string // 화면 문구
+  short?: string // 결과 화면용 짧은 이름(긴 보기만)
 }
 
 export type Question = {
@@ -29,7 +30,7 @@ export type Version = {
   questions: Question[]
 }
 
-const o = (label: string, v: string = label): Option => ({ v, label })
+const o = (label: string, v: string = label, short?: string): Option => ({ v, label, short })
 
 export const VERSIONS: Record<VersionId, Version> = {
   founder: {
@@ -156,7 +157,7 @@ export const VERSIONS: Record<VersionId, Version> = {
         options: [
           o('모태펀드 초기 분야 출자 확대'),
           o('세제 혜택'),
-          o('회수시장 활성화(M&A, 세컨더리)', '회수시장 활성화(M&A/세컨더리)'),
+          o('회수시장 활성화(M&A, 세컨더리)', '회수시장 활성화(M&A/세컨더리)', '회수시장(M&A, 세컨더리)'),
           o('투자 규제 합리화'),
           o('TIPS, LIPS 등 매칭 확대', 'TIPS/LIPS 등 매칭 확대'),
           o('개인투자조합 제도 개선'),

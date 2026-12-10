@@ -10,11 +10,12 @@ BOLD 2026(2026. 12. 15.~16., 서울 역삼 ST센터) KAIA 부스에서 쓰는 1�
 | 경로 | 내용 |
 |---|---|
 | `index.html`, `src/survey/` | 설문 화면. 첫 화면에서 창업가, 투자사 및 유관기관 두 갈래로 나뉜다 |
-| `results.html`, `src/results/` | 결과 화면. 선택형 문항 집계만 15초마다 새로 고친다(서술형, 개별 응답은 보이지 않음) |
+| `results.html`, `src/results/` | 결과 화면. 선택형 문항 집계만 15초마다 새로 고친다(서술형, 개별 응답은 보이지 않음). 오른쪽에 참가자가 휴대폰으로 찍는 설문 QR(1366x768에서도 220px 이상) |
 | `src/questions.ts` | 문항 정의. 화면 문구(`label`)와 시트에 적히는 값(`v`) |
 | `src/config.ts` | Apps Script 웹앱 주소(이 파일 한 곳에만 둠) |
 | `apps-script/` | 응답을 받는 Apps Script(시트에 묶인 프로젝트). `doPost` 제출, `doGet?action=stats` 집계 |
 | `tools/check-spec.ts` | 프런트 문항 정의와 Apps Script 허용값이 같은지 대조(`npm run build`가 먼저 돌림) |
+| `tools/make-qr.ts` | 결과 화면 오른쪽 띠의 설문 주소 QR(`src/results/survey-qr.svg`)을 빌드 때 정적 SVG로 만든다(외부 서비스 호출 없음) |
 | `tools/dump-copy.ts` | 화면 문구를 `docs/copy.md`로 뽑는다(문체 검사용) |
 | `.github/workflows/deploy.yml` | main에 push하면 빌드해 GitHub Pages에 올린다 |
 
@@ -55,5 +56,6 @@ npm run copy:dump    # docs/copy.md 갱신 후 문체 검사기로 확인
 | [class-variance-authority](https://cva.style) | 컴포넌트 변형 클래스 | Apache-2.0 |
 | [clsx](https://github.com/lukeed/clsx), [tailwind-merge](https://github.com/dcastil/tailwind-merge) | 클래스 합치기 | MIT |
 | [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css) | shadcn/ui 애니메이션 클래스 | MIT |
+| [qrcode](https://github.com/soldair/node-qrcode) | 빌드 때 설문 주소 QR SVG 생성(개발 의존성, 배포본에는 SVG만 들어감) | MIT |
 | [canvas-confetti](https://github.com/catdad/canvas-confetti) | 완료 화면 축하 효과(한 번, 동작 줄이기 설정이면 끔) | ISC |
 | [Pretendard](https://github.com/orioncactus/pretendard) | 글꼴(jsDelivr CDN) | SIL OFL 1.1 |
