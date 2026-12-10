@@ -5,7 +5,7 @@
  * doGet ?action=stats: 선택형 문항 집계 숫자만 돌려준다(서술형, 개별 응답 없음).
  *
  * 개인정보(이름, 연락처, IP, UA)는 받지도 적지도 않는다.
- * 허용값은 아래 SPEC에만 있고, 프런트 questions.js와 같아야 한다(tools/check-spec.mjs로 대조).
+ * 허용값은 아래 SPEC에만 있고, 프런트 src/questions.ts와 같아야 한다(tools/check-spec.ts로 대조).
  */
 
 var SHEET_NAME = '응답';

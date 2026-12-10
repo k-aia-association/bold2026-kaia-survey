@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# clasp 설정(스크립트, 시트 ID). 공개 리포라 로컬에만 둔다
+apps-script/.clasp.json
