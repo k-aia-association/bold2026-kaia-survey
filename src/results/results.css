@@ -23,3 +23,11 @@ html.results {
 }
 .gift-band { animation: gift-pulse 4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .gift-band { animation: none; } }
+
+/* 탭 아래 막대: 한 장이 넘어가기까지 남은 시간(Stage의 CARD_MS를 inline으로 받는다) */
+@keyframes tab-fill {
+  from { width: 0; }
+  to { width: 100%; }
+}
+.tab-fill { animation-name: tab-fill; animation-timing-function: linear; animation-fill-mode: forwards; }
+@media (prefers-reduced-motion: reduce) { .tab-fill { animation: none; width: 100%; opacity: 0.5; } }
