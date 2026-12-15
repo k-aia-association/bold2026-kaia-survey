@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { AnimatePresence, LazyMotion, domAnimation, m, useReducedMotion } from 'motion/react'
 import { BriefcaseBusiness, Gift, Rocket, Smartphone } from 'lucide-react'
 import { fetchStats, type QuestionStat, type Stats } from '@/api'
 import { RESULTS_REFRESH_MS } from '@/config'
@@ -19,6 +20,54 @@ const LAYOUT: Record<VersionId, [string[], string[]]> = {
 const HEAD: Record<VersionId, { word: string; sub: string; Icon: ComponentType<{ className?: string; strokeWidth?: number }> }> = {
   founder: { word: '창업가', sub: '스타트업 대표, 예비창업자', Icon: Rocket },
   investor: { word: '투자사', sub: 'AC, VC, CVC, 엔젤, 유관기관', Icon: BriefcaseBusiness },
+}
+
+// 스포트라이트 띠: 멀리서도 한 문장이 읽히게 문항별 1위를 돌아가며 크게 보인다.
+// 창업가, 투자사를 번갈아 놓고, 응답자를 설명하는 문항(회사 단계, 투자받은 곳, 소속)은 뺀다
+const SPOT_ORDER: [VersionId, string][] = [
+  ['founder', 'f3'], ['investor', 'i4'], ['founder', 'f6'], ['investor', 'i3'], ['founder', 'f5'],
+  ['investor', 'i5'], ['founder', 'f4'], ['investor', 'i2'], ['investor', 'i6'],
+]
+const SPOT_SKIP = new Set(['아직 경험 없음', '아직 없음', '기타']) // 1위로 내세우기 어색한 보기
+const SPOT_MS = 10000
+
+type Spot = { v: VersionId; title: string; main: string; value: string }
+
+function buildSpots(stats: Stats | null): Spot[] {
+  if (!stats) return []
+  const out: Spot[] = []
+  for (const [v, qid] of SPOT_ORDER) {
+    const q = VERSIONS[v].questions.find((x) => x.id === qid)
+    const st = stats.versions[v]?.questions[qid]
+    if (!q || !st || st.n === 0) continue
+    const rows = q.options!
+      .map((o) => ({ label: o.short ?? o.label, count: st.counts[o.v] ?? 0, v: o.v }))
+      .filter((r) => r.count > 0 && !SPOT_SKIP.has(r.v))
+      .sort((a, b) => b.count - a.count)
+    if (rows.length === 0) continue
+    if (q.balance) {
+      const [a, b] = q.options!
+      const na = st.counts[a.v] ?? 0
+      const nb = st.counts[b.v] ?? 0
+      const tot = na + nb
+      if (tot === 0) continue
+      const title = `밸런스 게임, ${q.resultTitle}`
+      if (na === nb) out.push({ v, title, main: '팽팽한 승부', value: '50 대 50' })
+      else {
+        const win = na > nb ? a : b
+        out.push({ v, title, main: `${win.short ?? win.label} 우세`, value: `${pct(Math.max(na, nb), tot)}%` })
+      }
+      continue
+    }
+    const top = rows.filter((r) => r.count === rows[0].count)
+    out.push({
+      v,
+      title: `${q.resultTitle} 1위${top.length > 1 ? '(공동)' : ''}`,
+      main: top.slice(0, 2).map((r) => r.label).join(', ') + (top.length > 2 ? ` 외 ${top.length - 2}개` : ''),
+      value: `${pct(rows[0].count, st.n)}%`,
+    })
+  }
+  return out
 }
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0)
@@ -55,14 +104,15 @@ export default function Results() {
 
   return (
     <div className="viz-root flex h-dvh w-full flex-col overflow-hidden px-[2.5rem] pt-[1.75rem] pb-[1.5rem]">
-      <header className="flex items-end justify-between gap-8">
-        <div>
+      <header className="flex items-end justify-between gap-[2.5rem]">
+        <div className="shrink-0">
           <p className="text-[1rem] font-semibold tracking-wide text-[var(--text-secondary)]">
             BOLD 2026 KAIA 부스 설문
           </p>
           <h1 className="mt-[0.25rem] text-[2.25rem] leading-tight font-bold">지금까지의 응답 결과</h1>
         </div>
-        <div className="text-right">
+        <Spotlight stats={stats} />
+        <div className="shrink-0 text-right">
           <Figure label="전체 참여" value={stats?.total ?? 0} hero />
         </div>
       </header>
@@ -82,6 +132,61 @@ export default function Results() {
         </span>
       </footer>
     </div>
+  )
+}
+
+function Spotlight({ stats }: { stats: Stats | null }) {
+  const spots = useMemo(() => buildSpots(stats), [stats])
+  const [tick, setTick] = useState(0)
+  const reduce = useReducedMotion()
+  useEffect(() => {
+    const t = window.setInterval(() => setTick((x) => x + 1), SPOT_MS)
+    return () => window.clearInterval(t)
+  }, [])
+  if (spots.length === 0) return <div className="flex-1" />
+  const i = tick % spots.length
+  const s = spots[i]
+  const { word, Icon } = HEAD[s.v]
+  return (
+    <LazyMotion features={domAnimation}>
+      <div
+        className="relative flex h-[5.25rem] min-w-0 flex-1 items-center overflow-hidden rounded-[14px] bg-white/[0.06] px-[1.25rem]"
+        aria-live="polite"
+      >
+        <span className="mr-[1.1rem] shrink-0 rounded-full bg-[var(--gift)] px-[0.8rem] py-[0.3rem] text-[1rem] font-black text-[var(--surface-1)]">
+          지금 1위
+        </span>
+        <AnimatePresence mode="wait" initial={false}>
+          <m.div
+            key={`${i}-${s.title}`}
+            className="flex min-w-0 flex-1 items-center gap-[1rem]"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 18 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -18 }}
+            transition={{ duration: 0.45, ease: 'easeOut' }}
+          >
+            <span className="grid size-[3rem] shrink-0 place-items-center rounded-full bg-[var(--text-primary)] text-[var(--surface-1)]">
+              <Icon className="size-[1.75rem]" strokeWidth={2.25} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[1.0625rem] font-semibold text-[var(--text-secondary)]">
+                {word}가 꼽은 {s.title}
+              </span>
+              <span className="mt-[0.15rem] flex min-w-0 items-baseline gap-[0.75rem]">
+                <span className="truncate text-[2.1rem] leading-tight font-black">{s.main}</span>
+                <span className="shrink-0 text-[2.1rem] leading-tight font-black text-[var(--gift)] tabular-nums">{s.value}</span>
+              </span>
+            </span>
+          </m.div>
+        </AnimatePresence>
+        {/* 몇 번째 카드인지 점으로 */}
+        <span className="ml-[1rem] flex shrink-0 gap-[0.35rem]" aria-hidden="true">
+          {spots.map((_, k) => (
+            <span key={k} className={`size-[0.45rem] rounded-full ${k === i ? 'bg-[var(--text-primary)]' : 'bg-white/20'}`} />
+          ))}
+        </span>
+      </div>
+    </LazyMotion>
   )
 }
 
