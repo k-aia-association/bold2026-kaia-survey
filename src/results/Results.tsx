@@ -5,6 +5,7 @@ import { fetchStats, type QuestionStat, type Stats } from '@/api'
 import { RESULTS_REFRESH_MS } from '@/config'
 import { VERSIONS, VERSION_ORDER, type Question, type VersionId } from '@/questions'
 import qrUrl from './survey-qr.svg' // tools/make-qr.ts가 빌드 때 만드는 정적 SVG(설문 주소)
+import newsQrUrl from './newsletter-qr.svg' // 같은 스크립트가 만드는 협회 뉴스레터 QR
 
 // 부스 모니터(16:9)용 실시간 결과. 선택형 문항 집계 숫자만 보인다(서술형, 개별 응답 없음).
 // 색은 dataviz 검증기로 확인한 값(어두운 네이비 바탕 #0F1E3D):
@@ -212,6 +213,25 @@ function JoinPanel() {
         카메라로 찍고 바로 참여
       </p>
       <p className="mt-[0.3rem] text-[1rem] text-[var(--text-secondary)]">설문 끝 화면을 부스에 보여 주세요</p>
+      {/* 협회 뉴스레터: 설문 QR보다 한 단계 작게, 구분선 아래 가로 배치 */}
+      <div className="mt-auto flex w-full items-center gap-[1rem] border-t border-[var(--grid)] pt-[1rem] text-left">
+        <div className="shrink-0 rounded-[10px] bg-white p-[0.45rem]">
+          <img
+            src={newsQrUrl}
+            alt="KAIA 뉴스레터 주소 QR 코드"
+            className="block aspect-square w-[max(110px,7.5rem)]"
+            style={{ imageRendering: 'pixelated' }}
+          />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[1rem] font-semibold text-[var(--text-secondary)]">협회 소식도 함께</p>
+          <p className="mt-[0.2rem] text-[1.5rem] leading-tight font-bold">
+            KAIA
+            <br />
+            뉴스레터 보기
+          </p>
+        </div>
+      </div>
     </aside>
   )
 }
