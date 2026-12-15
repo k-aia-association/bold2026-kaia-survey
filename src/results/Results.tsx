@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { BriefcaseBusiness, Gift, Rocket, Smartphone } from 'lucide-react'
 import { fetchStats, type QuestionStat, type Stats } from '@/api'
 import { RESULTS_REFRESH_MS } from '@/config'
 import { VERSIONS, VERSION_ORDER, type Question, type VersionId } from '@/questions'
@@ -12,6 +13,12 @@ import qrUrl from './survey-qr.svg' // tools/make-qr.ts가 빌드 때 만드는 
 const LAYOUT: Record<VersionId, [string[], string[]]> = {
   founder: [['f1', 'f2', 'f5'], ['f3', 'f4']],
   investor: [['i1', 'i2', 'i4'], ['i3', 'i6']],
+}
+
+// 멀리서도 어느 칸인지 바로 읽히도록 칸 머리에 큰 키워드와 아이콘을 둔다(시트 「버전」 값은 questions.ts 그대로)
+const HEAD: Record<VersionId, { word: string; sub: string; Icon: ComponentType<{ className?: string; strokeWidth?: number }> }> = {
+  founder: { word: '창업가', sub: '스타트업 대표, 예비창업자', Icon: Rocket },
+  investor: { word: '투자사', sub: 'AC, VC, CVC, 엔젤, 유관기관', Icon: BriefcaseBusiness },
 }
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0)
@@ -55,11 +62,8 @@ export default function Results() {
           </p>
           <h1 className="mt-[0.25rem] text-[2.25rem] leading-tight font-bold">지금까지의 응답 결과</h1>
         </div>
-        <div className="flex items-end gap-[2.5rem] text-right">
+        <div className="text-right">
           <Figure label="전체 참여" value={stats?.total ?? 0} hero />
-          {VERSION_ORDER.map((v) => (
-            <Figure key={v} label={VERSIONS[v].label} value={stats?.versions[v]?.n ?? 0} />
-          ))}
         </div>
       </header>
 
@@ -83,26 +87,26 @@ export default function Results() {
 
 function JoinPanel() {
   return (
-    <aside className="flex flex-col items-center text-center" aria-label="설문 참여 안내">
-      <p className="text-[max(15px,1.125rem)] font-semibold text-[var(--text-secondary)]">아직 참여 전이라면</p>
-      <p className="mt-[0.4rem] text-[max(20px,1.75rem)] leading-snug font-bold">
-        휴대폰으로 찍고
-        <br />
-        1분 설문
-      </p>
-      <div className="mt-[1rem] rounded-[12px] bg-white p-[max(10px,0.75rem)]">
+    <aside className="flex min-h-0 flex-col items-center text-center" aria-label="설문 참여 안내">
+      {/* 선물 띠: 화면에서 가장 밝은 면이라 멀리서 먼저 눈에 들어온다 */}
+      <div className="gift-band w-full rounded-[16px] bg-[var(--gift)] px-[1rem] pt-[1rem] pb-[1.1rem] text-[var(--surface-1)]">
+        <Gift className="mx-auto size-[3.25rem]" strokeWidth={2.25} aria-hidden="true" />
+        <p className="mt-[0.35rem] text-[1.25rem] font-bold">1분 설문 참여하면</p>
+        <p className="text-[3rem] leading-[1.1] font-black tracking-tight">선물 증정</p>
+      </div>
+      <div className="mt-[1.1rem] rounded-[12px] bg-white p-[max(10px,0.75rem)]">
         <img
           src={qrUrl}
           alt="설문 주소 QR 코드"
-          className="block aspect-square w-[max(220px,16rem)]"
+          className="block aspect-square w-[max(200px,14.5rem)]"
           style={{ imageRendering: 'pixelated' }}
         />
       </div>
-      <p className="mt-[1rem] text-[max(16px,1.25rem)] font-semibold">
-        끝내면 부스에서
-        <br />
-        선물을 드려요
+      <p className="mt-[0.9rem] flex items-center gap-[0.5rem] text-[1.375rem] font-bold">
+        <Smartphone className="size-[1.6rem]" aria-hidden="true" />
+        카메라로 찍고 바로 참여
       </p>
+      <p className="mt-[0.3rem] text-[1rem] text-[var(--text-secondary)]">설문 끝 화면을 부스에 보여 주세요</p>
     </aside>
   )
 }
@@ -136,12 +140,7 @@ function VersionColumn({ id, stats }: { id: VersionId; stats: Stats | null }) {
   const right = [...pick(rightIds), ...others.filter((q) => !leftIds.includes(q.id) && !rightIds.includes(q.id))]
   return (
     <section className="flex min-h-0 flex-col" aria-label={`${ver.label} 응답`}>
-      <h2 className="border-b border-[var(--grid)] pb-[0.5rem] text-[1.25rem] font-semibold">
-        {ver.label}
-        <span className="ml-[0.6rem] text-[1rem] font-normal text-[var(--text-secondary)] tabular-nums">
-          {vs?.n ?? 0}명 응답
-        </span>
-      </h2>
+      <ColumnHead id={id} n={vs?.n ?? 0} />
       <BalancePanel q={balance} st={vs?.questions[balance.id]} />
       <div className="mt-[1.25rem] grid min-h-0 flex-1 grid-cols-2 gap-x-[2rem]">
         {[left, right].map((col, i) => (
@@ -153,6 +152,25 @@ function VersionColumn({ id, stats }: { id: VersionId; stats: Stats | null }) {
         ))}
       </div>
     </section>
+  )
+}
+
+function ColumnHead({ id, n }: { id: VersionId; n: number }) {
+  const { word, sub, Icon } = HEAD[id]
+  return (
+    <h2 className="flex items-center gap-[1rem] border-b-[3px] border-[var(--text-primary)] pb-[0.75rem]">
+      <span className="grid size-[4.25rem] shrink-0 place-items-center rounded-full bg-[var(--text-primary)] text-[var(--surface-1)]">
+        <Icon className="size-[2.4rem]" strokeWidth={2.25} aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[3.5rem] leading-none font-black tracking-tight">{word}</span>
+        <span className="mt-[0.35rem] block truncate text-[1rem] font-medium text-[var(--text-secondary)]">{sub}</span>
+      </span>
+      <span className="shrink-0 text-right tabular-nums">
+        <span className="text-[3rem] leading-none font-bold">{n.toLocaleString('ko-KR')}</span>
+        <span className="ml-[0.2rem] text-[1.25rem] font-semibold text-[var(--text-secondary)]">명 응답</span>
+      </span>
+    </h2>
   )
 }
 

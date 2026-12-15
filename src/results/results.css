@@ -11,6 +11,15 @@ html.results {
   --track: rgba(255, 255, 255, 0.07);
   --series-a: #1fa3a3;
   --series-b: #db8236;
+  --gift: #ffd45c;
   background: var(--surface-1);
   color: var(--text-primary);
 }
+
+/* 선물 띠: 4초마다 살짝 커졌다 돌아온다(움직임 줄이기 설정이면 멈춤) */
+@keyframes gift-pulse {
+  0%, 80%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 212, 92, 0); }
+  88% { transform: scale(1.035); box-shadow: 0 0 0 0.6rem rgba(255, 212, 92, 0.18); }
+}
+.gift-band { animation: gift-pulse 4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .gift-band { animation: none; } }
